@@ -11,7 +11,12 @@ import { GlobalFeedsModal } from './components/GlobalFeedsModal';
 import { ToastNotificationContainer } from './components/ToastNotificationContainer';
 import { CYBERSEC_DEFAULT_FEEDS } from './data/cybersecFeeds';
 import { CYBERSEC_DEFAULT_BLOCKS } from './data/cybersecBlocks';
-import { DynamicBlock, NewsItem, RssFeed, AppSettings, BlockLayout, ToastItem } from './types';
+import { DynamicBlock, NewsItem, NewsStory, RssFeed, AppSettings, BlockLayout, ToastItem } from './types';
+import { CyberkiwiApiError, createCyberkiwiApiClient, configuredApiBaseUrl, describeApiError, type CyberkiwiApiClient } from './services/cyberkiwiApi';
+import { storyToNewsStory, groupItemsByStory, mergeArticles } from './services/storyMapper';
+
+/** Stories requested per page from the CyberKiwi server (the server caps this at 50). */
+const STORY_PAGE_SIZE = 50;
 import { getAccent } from './utils/theme';
 import { Bookmark, Sparkles, Plus, Radio, Layers, RefreshCw, Archive, Trash2, CheckCircle2 } from 'lucide-react';
 import { fetchRssFeeds, isNativePlatform, summarizeBlockWithAi } from './services/apiAdapter';
@@ -121,6 +126,21 @@ export default function App() {
       return [];
     }
   });
+  // --- CyberKiwi server (optional): stories are built on the server when configured ---
+  const apiClient = useMemo<CyberkiwiApiClient | null>(() => {
+    try {
+      const base = configuredApiBaseUrl((import.meta as any).env ?? {}, isNativePlatform());
+      return base === null ? null : createCyberkiwiApiClient({ baseUrl: base });
+    } catch (err) {
+      // A misconfigured URL must not break the app: fall back to the local adapter.
+      console.error('[CyberKiwi API] disabled:', (err as Error).message);
+      return null;
+    }
+  }, []);
+  const [serverStories, setServerStories] = useState<NewsStory[] | null>(null);
+  const [storiesCursor, setStoriesCursor] = useState<string | null>(null);
+  const [storiesHasMore, setStoriesHasMore] = useState<boolean>(false);
+  const [apiStatus, setApiStatus] = useState<{ state: 'idle' | 'loading' | 'ok' | 'error'; code?: string }>({ state: 'idle' });
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -320,8 +340,83 @@ export default function App() {
     });
   }, []);
 
-  // --- Fetch Feeds from Universal Adapter (Desktop & Android) ---
+  // --- Shared intake: breaking alerts, chime, and the offline cache ---
+  const applyIncomingItems = useCallback((items: NewsItem[]) => {
+    setAllNewsItems((prev) => {
+      // Detect if new items came in
+      if (prev.length > 0 && items.length > prev.length) {
+        playAudioChime();
+      }
+
+      // Check for Breaking News and trigger native notifications
+      items.forEach((item: NewsItem) => {
+        if (checkIsBreaking(item) && !notifiedIdsRef.current.has(item.id)) {
+          notifiedIdsRef.current.add(item.id);
+
+          // Only trigger if not initial fetch or if news is recent (within last 2 hours)
+          const isRecent = (Date.now() - item.timestamp) < (2 * 60 * 60 * 1000);
+          if (!isInitialFetchRef.current || isRecent) {
+            triggerNativeNotification(item);
+          }
+        }
+      });
+
+      try {
+        localStorage.setItem(STORAGE_KEYS.ARTICLES, JSON.stringify(items.slice(0, 150)));
+      } catch { }
+
+      isInitialFetchRef.current = false;
+      return items;
+    });
+  }, [playAudioChime, checkIsBreaking, triggerNativeNotification]);
+
+  // --- CyberKiwi server stories (when VITE_CYBERKIWI_API_BASE_URL is configured) ---
+  const fetchStoriesFromServer = useCallback(async () => {
+    if (!apiClient) return;
+    setIsRefreshing(true);
+    setApiStatus({ state: 'loading' });
+    try {
+      const page = await apiClient.listStories({ limit: STORY_PAGE_SIZE });
+      const stories = page.items.filter((s) => s.articles.length > 0).map(storyToNewsStory);
+      setServerStories(stories);
+      setStoriesCursor(page.nextCursor);
+      setStoriesHasMore(page.hasMore);
+      applyIncomingItems(stories.flatMap((s) => s.articles));
+      setLastUpdated(new Date());
+      setApiStatus({ state: 'ok' });
+    } catch (err) {
+      // Keep the cached articles already on screen: this is the stale-cache path.
+      const code = err instanceof CyberkiwiApiError ? err.code : 'unknown';
+      console.warn('[CyberKiwi API] refresh failed:', code);
+      setApiStatus({ state: 'error', code });
+      addToast({ title: 'CyberKiwi', message: describeApiError(code), type: 'warning' });
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [apiClient, applyIncomingItems, addToast]);
+
+  const loadMoreStories = useCallback(async () => {
+    if (!apiClient || !storiesHasMore || !storiesCursor) return;
+    try {
+      const page = await apiClient.listStories({ limit: STORY_PAGE_SIZE, cursor: storiesCursor });
+      const more = page.items.filter((s) => s.articles.length > 0).map(storyToNewsStory);
+      setServerStories((prev) => [...(prev ?? []), ...more]);
+      setStoriesCursor(page.nextCursor);
+      setStoriesHasMore(page.hasMore);
+      setAllNewsItems((prev) => mergeArticles(prev, more.flatMap((s) => s.articles)));
+    } catch (err) {
+      const code = err instanceof CyberkiwiApiError ? err.code : 'unknown';
+      addToast({ title: 'CyberKiwi', message: describeApiError(code), type: 'warning' });
+    }
+  }, [apiClient, storiesCursor, storiesHasMore, addToast]);
+
+  // --- Fetch Feeds: CyberKiwi server when configured, otherwise the local universal adapter ---
   const fetchAllFeeds = useCallback(async () => {
+    if (apiClient) {
+      await fetchStoriesFromServer();
+      return;
+    }
+
     const activeFeeds = feeds.filter((f) => f.active);
     if (activeFeeds.length === 0) return;
 
@@ -331,32 +426,7 @@ export default function App() {
       const data = await fetchRssFeeds(urls);
 
       if (data.success && Array.isArray(data.items)) {
-        setAllNewsItems((prev) => {
-          // Detect if new items came in
-          if (prev.length > 0 && data.items.length > prev.length) {
-            playAudioChime();
-          }
-
-          // Check for Breaking News and trigger native notifications
-          data.items.forEach((item: NewsItem) => {
-            if (checkIsBreaking(item) && !notifiedIdsRef.current.has(item.id)) {
-              notifiedIdsRef.current.add(item.id);
-
-              // Only trigger if not initial fetch or if news is recent (within last 2 hours)
-              const isRecent = (Date.now() - item.timestamp) < (2 * 60 * 60 * 1000);
-              if (!isInitialFetchRef.current || isRecent) {
-                triggerNativeNotification(item);
-              }
-            }
-          });
-
-          try {
-            localStorage.setItem(STORAGE_KEYS.ARTICLES, JSON.stringify(data.items.slice(0, 150)));
-          } catch { }
-
-          isInitialFetchRef.current = false;
-          return data.items;
-        });
+        applyIncomingItems(data.items);
         setLastUpdated(new Date());
       }
     } catch (err) {
@@ -364,7 +434,7 @@ export default function App() {
     } finally {
       setIsRefreshing(false);
     }
-  }, [feeds, playAudioChime, checkIsBreaking, triggerNativeNotification]);
+  }, [apiClient, fetchStoriesFromServer, feeds, fetchRssFeeds, applyIncomingItems]);
 
   // --- Mobile Pull-to-Refresh State & Gesture ---
   const [pullDistance, setPullDistance] = useState<number>(0);
@@ -713,12 +783,18 @@ export default function App() {
 
     // Category filter
     if (block.categoryFilter && block.categoryFilter !== 'all') {
-      const matchingFeedUrls = new Set(
-        feeds
-          .filter((f) => f.category === block.categoryFilter && f.active)
-          .map((f) => f.url)
-      );
-      list = list.filter((it) => matchingFeedUrls.has(it.sourceId));
+      if (serverStories) {
+        // Server articles carry their feed's category, and their sourceId is a server feed id,
+        // so match on the category itself.
+        list = list.filter((it) => it.sourceCategory === block.categoryFilter);
+      } else {
+        const matchingFeedUrls = new Set(
+          feeds
+            .filter((f) => f.category === block.categoryFilter && f.active)
+            .map((f) => f.url)
+        );
+        list = list.filter((it) => matchingFeedUrls.has(it.sourceId));
+      }
     }
 
     // Keyword Filter (supports regex OR pipe syntax: e.g. "IA|AI|Gemini")
@@ -739,8 +815,11 @@ export default function App() {
     }
 
     // Cluster items into unified multi-source stories
+    // With server stories, the server already clustered them: regroup filtered articles by story.
+    // Otherwise (no server, or before the first successful load) cluster on the client as before.
+    if (serverStories) return groupItemsByStory(list, serverStories);
     return clusterNewsItems(list, settings.deduplication);
-  }, [allNewsItems, feeds, debouncedSearchQuery, showArchiveOnly, archivedArticleIds, settings.deduplication]);
+  }, [allNewsItems, feeds, debouncedSearchQuery, showArchiveOnly, archivedArticleIds, settings.deduplication, serverStories]);
 
   // Generate AI Summary for Block
   const handleGenerateAISummaryForBlock = async (block: DynamicBlock) => {
@@ -1302,6 +1381,22 @@ export default function App() {
           </div>
         </footer>
 
+        {apiClient && (
+          <div className="flex flex-col items-center gap-2 py-4">
+            {apiStatus.state === 'error' && (
+              <span className="text-xs text-amber-400 font-mono">{describeApiError(apiStatus.code ?? 'unknown')}</span>
+            )}
+            {storiesHasMore && (
+              <button
+                type="button"
+                onClick={() => void loadMoreStories()}
+                className="px-4 py-2 rounded-xl border text-xs font-bold uppercase tracking-wider border-neutral-700 hover:border-neutral-500 transition-colors"
+              >
+                {settings.language === 'en' ? 'Load more stories' : 'Carregar mais histórias'}
+              </button>
+            )}
+          </div>
+        )}
       </main>
 
       {/* --- Modals --- */}
