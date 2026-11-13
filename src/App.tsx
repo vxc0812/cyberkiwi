@@ -1194,9 +1194,7 @@ export default function App() {
   // Filter visible blocks when category tab is selected
   const visibleBlocks = useMemo(() => {
     if (selectedCategory === 'all') return blocks;
-    if (selectedCategory === 'tech') return blocks.filter((b) => b.categoryFilter === 'tech' || b.categoryFilter === 'ai' || b.id.includes('tech') || b.id.includes('ai'));
-    if (selectedCategory === 'finance') return blocks.filter((b) => b.categoryFilter === 'finance' || b.id.includes('finance'));
-    if (selectedCategory === 'games') return blocks.filter((b) => b.categoryFilter === 'sports' || b.categoryFilter === 'entertainment' || b.id.includes('sports'));
+    if (selectedCategory === 'podcasts') return blocks.filter((b) => b.categoryFilter === 'podcasts' || b.id.includes('podcast'));
     return blocks.filter((b) => b.categoryFilter === selectedCategory || b.id.includes(selectedCategory));
   }, [blocks, selectedCategory]);
 

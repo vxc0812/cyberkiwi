@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Rss,
   RefreshCw,
@@ -72,15 +72,75 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [countdown, setCountdown] = useState<number>(autoRefreshSec);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [moreOpen, setMoreOpen] = useState<boolean>(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+  const moreTriggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const items = (): HTMLElement[] =>
+      Array.from(moreMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    items()[0]?.focus();
+    const close = () => {
+      setMoreOpen(false);
+      moreTriggerRef.current?.focus();
+    };
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!moreMenuRef.current?.contains(event.target as Node)) setMoreOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (event.key === 'Tab') {
+        setMoreOpen(false);
+        return;
+      }
+      const list = items();
+      if (list.length === 0) return;
+      const current = list.indexOf(document.activeElement as HTMLElement);
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        list[(current + 1) % list.length].focus();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        list[(current - 1 + list.length) % list.length].focus();
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        list[0].focus();
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        list[list.length - 1].focus();
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [moreOpen]);
   const acc = getAccent(settings.accentColor);
   const t = getTranslation(settings.language);
 
   const categoryTabs = [
-    { id: 'all', label: t.nav.headlines },
-    { id: 'tech', label: t.nav.tech },
-    { id: 'finance', label: t.nav.finance },
-    { id: 'games', label: t.nav.games },
-    { id: 'saved', label: t.nav.saved },
+    { id: 'vulnerabilities', label: 'Vulnerabilities' },
+    { id: 'vendor-advisories', label: 'Vendor advisories' },
+    { id: 'threat-intel', label: 'Threat intel' },
+    { id: 'exploits', label: 'Exploits' },
+    { id: 'malware', label: 'Malware' },
+    { id: 'cloud', label: 'Cloud' },
+    { id: 'appsec', label: 'AppSec' },
+    { id: 'devsecops', label: 'DevSecOps' },
+    { id: 'privacy', label: 'Privacy' },
+    { id: 'cert', label: 'CERT' },
+    { id: 'bugbounty', label: 'Bug bounty' },
+    { id: 'iot', label: 'IoT' },
+  ];
+  const moreTopics = [
+    { id: 'all', label: 'News' },
+    { id: 'podcasts', label: 'Podcasts' },
   ];
 
   // Countdown timer for next auto refresh
@@ -164,14 +224,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Desktop Category Tabs */}
-          <nav className="hidden lg:flex items-center gap-5">
+          <nav aria-label="Security topics" className="hidden lg:flex items-center gap-4 min-w-0">
             {categoryTabs.map((tab) => {
               const isActive = selectedCategory === tab.id;
               return (
                 <button
                   key={tab.id}
                   onClick={() => onSelectCategory && onSelectCategory(tab.id)}
-                  className={`relative py-1 text-xs font-bold tracking-wide transition-colors cursor-pointer ${
+                  className={`relative py-1 text-xs font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'text-amber-400'
                       : settings.theme === 'dark'
@@ -186,6 +246,31 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               );
             })}
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              aria-haspopup="menu"
+              ref={moreTriggerRef}
+              onClick={() => setMoreOpen((open) => !open)}
+              className={`relative py-1 text-xs font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${moreOpen ? 'text-amber-400' : settings.theme === 'dark' ? 'text-neutral-400 hover:text-neutral-200' : 'text-neutral-500 hover:text-neutral-900'}`}
+            >
+              More
+            </button>
+            {moreOpen && (
+              <div ref={moreMenuRef} role="menu" className={`absolute top-12 right-28 z-50 min-w-36 rounded-xl border p-1 shadow-xl ${settings.theme === 'dark' ? 'border-neutral-700 bg-neutral-900 text-neutral-100' : 'border-neutral-200 bg-white text-neutral-900'}`}>
+                {moreTopics.map((topic) => (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    key={topic.id}
+                    onClick={() => { onSelectCategory?.(topic.id); setMoreOpen(false); moreTriggerRef.current?.focus(); }}
+                    className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-amber-500/10"
+                  >
+                    {topic.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </nav>
 
           {/* Right: Actions */}
@@ -244,6 +329,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Bookmarks Quick Toggle */}
             <button
               onClick={onToggleBookmarks}
+              aria-label={`${t.nav.bookmarks}${showBookmarksOnly ? ' (active)' : ''}`}
+              aria-pressed={showBookmarksOnly}
               title={`${t.nav.bookmarks} (Ctrl+B)`}
               className={`relative p-2 rounded-2xl border transition-all ${
                 showBookmarksOnly
@@ -306,7 +393,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Mobile Horizontal Category Pills Bar */}
-        <div className={`flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar stories-scroll-container py-2 border-t ${
+        <div aria-label="Security topics" className={`flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar stories-scroll-container py-2 border-t ${
           settings.theme === 'dark' ? 'border-neutral-800/40' : 'border-neutral-200'
         }`}>
           {categoryTabs.map((tab) => {
@@ -327,7 +414,31 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             );
           })}
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((open) => !open)}
+            className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap border ${moreOpen ? 'bg-amber-500 text-black border-amber-500' : settings.theme === 'dark' ? 'bg-neutral-900/90 text-neutral-300 border-neutral-800/80' : 'bg-neutral-200/90 text-neutral-700 border-neutral-300/80'}`}
+          >
+            More
+          </button>
         </div>
+
+        {moreOpen && (
+          <div className={`lg:hidden flex gap-2 overflow-x-auto no-scrollbar px-1 pb-2 ${settings.theme === 'dark' ? 'text-neutral-100' : 'text-neutral-900'}`}>
+            {moreTopics.map((topic) => (
+              <button
+                type="button"
+
+                key={topic.id}
+                onClick={() => { onSelectCategory?.(topic.id); setMoreOpen(false); }}
+                className="rounded-xl border border-amber-500/40 px-3 py-1 text-xs font-semibold whitespace-nowrap hover:bg-amber-500/10"
+              >
+                {topic.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Mobile Search Bar */}
         <div className="md:hidden pb-2.5 pt-0.5">
