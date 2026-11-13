@@ -77,6 +77,8 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   const touchStartXRef = useRef<number>(0);
   const touchStartYRef = useRef<number>(0);
   const isHorizontalGestureRef = useRef<boolean>(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   // Full Article Reader View States
   const [viewMode, setViewMode] = useState<ReaderViewMode>(defaultReaderMode);
@@ -89,6 +91,25 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg' | 'xl' | '2xl'>('lg');
   const [fontFamily, setFontFamily] = useState<'sans' | 'serif' | 'mono'>('serif');
+
+  useEffect(() => {
+    if (!article) return;
+    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => modalRef.current?.focus(), 0);
+    return () => {
+      window.clearTimeout(focusTimer);
+      previouslyFocusedRef.current?.focus?.();
+    };
+  }, [article]);
+
+  useEffect(() => {
+    if (!article) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [article, onClose]);
 
   useEffect(() => {
     // Reset state when article changes
@@ -365,6 +386,9 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md overflow-hidden touch-none"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={displayTitle || 'Article reader'}
     >
       {/* Swipe Left/Right Visual Indicator Overlay */}
       {swipeOffsetX !== 0 && (
@@ -386,6 +410,8 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
       {/* Main Story Modal Container with gesture tracking */}
       <div
+        ref={modalRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -798,7 +824,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                 <div
                   className={`prose max-w-none ${getFontSizeClass()} ${getFontFamilyClass()} ${
                     theme === 'dark' ? 'prose-invert text-neutral-200' : 'text-neutral-800'
-                  } prose-p:my-4 prose-p:leading-relaxed prose-headings:font-black prose-headings:my-4 prose-a:text-amber-400 prose-a:underline hover:prose-a:text-amber-300 prose-img:rounded-2xl prose-img:shadow-xl prose-img:my-6 prose-img:max-h-[520px] prose-img:object-cover prose-img:mx-auto prose-blockquote:border-l-4 prose-blockquote:border-amber-400 prose-blockquote:pl-4 prose-blockquote:italic prose-blockquote:my-4 prose-hr:border-neutral-800`}
+                  } prose-p:my-4 prose-p:leading-relaxed prose-headings:font-black prose-headings:my-4 prose-a:text-amber-400 prose-a:underline hover:prose-a:text-amber-300 prose-img:rounded-2xl prose-img:shadow-xl prose-img:my-6 prose-img:max-h-[520px] prose-img:object-cover prose-img:mx-auto prose-blockquote:pl-0 prose-blockquote:italic prose-blockquote:my-5 prose-hr:border-neutral-800`}
                   dangerouslySetInnerHTML={{ __html: extractedArticle.contentHtml }}
                 />
               )}
