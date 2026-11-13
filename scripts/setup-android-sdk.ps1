@@ -28,6 +28,7 @@ Write-Host "=== 2. Instalando platforms;android-34 e build-tools;34.0.0... ==="
 
 Write-Host "=== 3. Garantindo Keystore de Release Oficial... ==="
 $keystorePath = "android\app\radar-rss-release.keystore"
+if (-not $env:CK_KEYSTORE_PASSWORD -or -not $env:CK_KEY_PASSWORD) { throw "Set CK_KEYSTORE_PASSWORD and CK_KEY_PASSWORD in the environment. Never hard-code them." }
 $keytool = "C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot\bin\keytool.exe"
 
 if (-not (Test-Path $keystorePath)) {
@@ -37,8 +38,8 @@ if (-not (Test-Path $keystorePath)) {
       -keyalg RSA `
       -keysize 2048 `
       -validity 10000 `
-      -storepass "REDACTED" `
-      -keypass "REDACTED" `
+      -storepass "$env:CK_KEYSTORE_PASSWORD" `
+      -keypass "$env:CK_KEY_PASSWORD" `
       -dname "CN=Radar RSS, OU=Radar RSS Production, O=Radar RSS OpenSource, L=Sao Paulo, ST=SP, C=BR"
 }
 

@@ -16,19 +16,32 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing is configured only from environment variables, never from
+    // files in the repository. Without CK_KEYSTORE_PATH the release build is left
+    // unsigned, so CI and contributors can still build. Never commit the keystore
+    // or its passwords.
+    //   CK_KEYSTORE_PATH      absolute path to the upload keystore
+    //   CK_KEYSTORE_PASSWORD  keystore password
+    //   CK_KEY_ALIAS          key alias (default: cyberkiwi)
+    //   CK_KEY_PASSWORD       key password
+    def ckKeystorePath = System.getenv('CK_KEYSTORE_PATH')
     signingConfigs {
-        release {
-            storeFile file('cyberkiwi-release.keystore')
-            storePassword 'REDACTED'
-            keyAlias 'cyberkiwi'
-            keyPassword 'REDACTED'
-            v1SigningEnabled true
-            v2SigningEnabled true
+        if (ckKeystorePath) {
+            release {
+                storeFile file(ckKeystorePath)
+                storePassword System.getenv('CK_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('CK_KEY_ALIAS') ?: 'cyberkiwi'
+                keyPassword System.getenv('CK_KEY_PASSWORD')
+                v1SigningEnabled true
+                v2SigningEnabled true
+            }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (ckKeystorePath) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             debuggable false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

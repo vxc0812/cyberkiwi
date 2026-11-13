@@ -11,5 +11,12 @@ coverage/
 !.env.example
 .freebuff/
 
+/generated/prisma
+
 # Prisma generated client
 generated/
+
+# Signing material: never commit
+*.keystore
+*.jks
+*.p12
