@@ -10,3 +10,6 @@ coverage/
 .env*
 !.env.example
 .freebuff/
+
+# Prisma generated client
+generated/

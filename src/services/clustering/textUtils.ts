@@ -214,11 +214,11 @@ export function extractEntitiesAndNumbers(text: string): {
   if (!text) return { numbers, entities };
 
   // Match numbers, versions, percentages, currency
-  const numMatches = text.match(/\b(?:\d+(?:[\.,]\d+)*|us\$|\$|r\$|€|%)\b/gi) || [];
+  const numMatches: string[] = text.match(/\b(?:\d+(?:[\.,]\d+)*|us\$|\$|r\$|€|%)\b/gi) || [];
   numMatches.forEach((n) => numbers.add(n.toLowerCase().trim()));
 
   // Match capitalized words from original text (Proper Nouns)
-  const capMatches = text.match(/\b[A-Z][a-zA-Z0-9\-_]{2,}\b/g) || [];
+  const capMatches: string[] = text.match(/\b[A-Z][a-zA-Z0-9\-_]{2,}\b/g) || [];
   capMatches.forEach((e) => {
     const clean = stripAccents(e);
     if (!STOPWORDS.has(clean)) {

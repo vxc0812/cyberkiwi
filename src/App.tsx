@@ -49,7 +49,7 @@ export default function App() {
     if (!saved) return CYBERSEC_DEFAULT_FEEDS;
     try {
       const parsed: RssFeed[] = JSON.parse(saved);
-      const mapped = parsed.map((feed) => {
+      const mapped = parsed.map((feed): RssFeed => {
         if (feed.url.includes('feeds.folha.uol.com.br')) {
           return { ...feed, id: 'cnn_brasil', title: 'CNN Brasil', url: 'https://www.cnnbrasil.com.br/feed/' };
         }
