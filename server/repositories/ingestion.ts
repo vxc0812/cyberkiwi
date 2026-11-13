@@ -250,6 +250,7 @@ function toArticleData(feedId: string, a: NormalizedArticle, now: Date) {
     author: a.author,
     imageUrl: a.imageUrl,
     publishedAt: a.publishedAt,
+    sortAt: a.publishedAt ?? now,
     contentHash: a.contentHash,
     firstSeenAt: now,
     lastSeenAt: now,

@@ -22,6 +22,7 @@ import {
   type RunStatus,
 } from './contract';
 import { fetchFeedXml, parseFeedXml, type FeedFetchResult } from './fetchFeed';
+import { linkUnassignedArticles } from '../repositories/stories';
 import {
   finishRun,
   listActiveFeeds,
@@ -143,6 +144,10 @@ export async function ingestFeed(
       itemsSeen = parsed.items.length;
       const batch = normalizeBatch(parsed.items, feed.id, now());
       const write = await upsertArticles(deps.db, feed.id, batch.articles, now()).catch((err) => {
+        throw Object.assign(new Error(classifyError(err).message), { errorCode: 'STORE_ERROR' });
+      });
+      // Group newly stored articles into stories. Unlinked articles are retried on the next run.
+      await linkUnassignedArticles(deps.db).catch((err) => {
         throw Object.assign(new Error(classifyError(err).message), { errorCode: 'STORE_ERROR' });
       });
       itemsNew = write.inserted;

@@ -92,7 +92,10 @@ model Article {
 
   @@unique([feedId, externalId])
   @@index([canonicalUrl])
+  sortAt        DateTime  @default(now())
+
   @@index([publishedAt])
+  @@index([sortAt, id])
 }
 
 /// A cluster of articles that cover the same event across sources.
@@ -109,7 +112,11 @@ model Story {
 
   articles       StoryArticle[]
 
+  clusterKey     String    @unique
+  sortAt         DateTime  @default(now())
+
   @@index([lastPublishedAt])
+  @@index([sortAt, id])
 }
 
 /// Link between a story and one of its articles. Each article belongs to at most one story.
