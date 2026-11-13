@@ -189,9 +189,14 @@ export interface BatchResult {
  * Normalizes a feed's items: caps the count, rejects invalid items with a reason,
  * and keeps only the first occurrence of each externalId within the batch.
  */
-export function normalizeBatch(raw: RawFeedItem[], feedId: string, now: Date = new Date()): BatchResult {
-  const truncated = raw.length > LIMITS.maxItemsPerFeed;
-  const items = truncated ? raw.slice(0, LIMITS.maxItemsPerFeed) : raw;
+export function normalizeBatch(
+  raw: RawFeedItem[],
+  feedId: string,
+  now: Date = new Date(),
+  maxItems: number = LIMITS.maxItemsPerFeed
+): BatchResult {
+  const truncated = raw.length > maxItems;
+  const items = truncated ? raw.slice(0, maxItems) : raw;
 
   const articles: NormalizedArticle[] = [];
   const rejected: BatchResult['rejected'] = [];

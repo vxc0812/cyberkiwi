@@ -21,8 +21,10 @@ import {
   type RawFeedItem,
   type RunStatus,
 } from './contract';
-import { fetchFeedXml, parseFeedXml, type FeedFetchResult } from './fetchFeed';
+import { fetchFeedDocument, parseFeedDocument, type FeedFetchResult } from './fetchFeed';
 import { linkUnassignedArticles } from '../repositories/stories';
+import { NVD_MAX_ITEMS } from './adapters/nvd';
+import { adapterFor } from './catalogPolicy';
 import {
   finishRun,
   listActiveFeeds,
@@ -35,8 +37,8 @@ import {
 
 export interface WorkerDeps {
   db: PrismaClient;
-  fetchFeed?: (url: string, conditional: { etag?: string | null; lastModified?: string | null }) => Promise<FeedFetchResult>;
-  parseFeed?: (xml: string) => Promise<{ title: string | null; items: RawFeedItem[] }>;
+  fetchFeed?: (url: string, conditional: { etag?: string | null; lastModified?: string | null; since?: Date | null; now?: Date }) => Promise<FeedFetchResult>;
+  parseFeed?: (body: string, url: string) => Promise<{ title: string | null; items: RawFeedItem[] }>;
   now?: () => Date;
 }
 
@@ -106,8 +108,8 @@ export async function ingestFeed(
   feed: ActiveFeed,
   trigger: IngestionTrigger = 'SCHEDULED'
 ): Promise<IngestResult> {
-  const fetchFn = deps.fetchFeed ?? fetchFeedXml;
-  const parseFn = deps.parseFeed ?? parseFeedXml;
+  const fetchFn = deps.fetchFeed ?? fetchFeedDocument;
+  const parseFn = deps.parseFeed ?? parseFeedDocument;
   const now = deps.now ?? (() => new Date());
 
   const startedAt = now();
@@ -130,7 +132,7 @@ export async function ingestFeed(
   }
 
   try {
-    const fetched = await fetchFn(feed.url, { etag: feed.etag, lastModified: feed.lastModified });
+    const fetched = await fetchFn(feed.url, { etag: feed.etag, lastModified: feed.lastModified, since: feed.lastSuccessAt, now: startedAt });
 
     if (fetched.kind === 'not_modified') {
       httpStatus = 304;
@@ -138,11 +140,11 @@ export async function ingestFeed(
       outcome = { kind: 'not_modified', at: now() };
     } else {
       httpStatus = fetched.httpStatus;
-      const parsed = await parseFn(fetched.body).catch((err) => {
+      const parsed = await parseFn(fetched.body, feed.url).catch((err) => {
         throw Object.assign(new Error(classifyError(err).message), { errorCode: 'PARSE_ERROR' });
       });
       itemsSeen = parsed.items.length;
-      const batch = normalizeBatch(parsed.items, feed.id, now());
+      const batch = normalizeBatch(parsed.items, feed.id, now(), adapterFor(feed.url) === 'nvd' ? NVD_MAX_ITEMS : undefined);
       const write = await upsertArticles(deps.db, feed.id, batch.articles, now()).catch((err) => {
         throw Object.assign(new Error(classifyError(err).message), { errorCode: 'STORE_ERROR' });
       });
