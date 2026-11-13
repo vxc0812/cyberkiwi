@@ -385,3 +385,24 @@ npm run db:down        # stop PostgreSQL
 Default connection: `postgresql://cyberkiwi:cyberkiwi@localhost:5433/cyberkiwi`. Override with `DATABASE_URL`. Never point the integration tests at a database whose name does not end in `_test`.
 
 Ingestion rules are in [docs/ingestion-contract.md](docs/ingestion-contract.md). All feed fetching goes through `server/netSafety.ts`.
+
+---
+
+## CyberKiwi API base URL per target
+
+The client reads its API origin from VITE_CYBERKIWI_API_BASE_URL at build time. Vite embeds the value in the bundle, so the URL is fixed for each build. Desktop, mobile and pre-beta builds therefore target different backends by building with different values. The URL is never hard-coded in the source.
+
+| Target | Setting | Notes |
+|---|---|---|
+| Web (dev) | unset, or empty for same-origin | The dev server serves /api/v1 on the same origin |
+| Electron, Tauri, Capacitor (Android, iOS) | required for release | Empty or unset means local feed fetching, not the CyberKiwi API |
+| Pre-beta and production | required, https only | Set in the CI secret store for the release job |
+
+Before a release build, run the guard. It fails when the URL is missing, not https, or contains a query or fragment:
+
+    VITE_CYBERKIWI_API_BASE_URL=https://api.example.com npm run release:check-api
+    npm run build
+
+In PowerShell, set the variable with $env:VITE_CYBERKIWI_API_BASE_URL = "https://api.example.com" before running the same commands. Local development against a loopback server may use http with ALLOW_HTTP_API=1.
+
+Android and iOS builds: Android uses cleartext only in development (capacitor.config.ts). Release builds must use https, so the packaged app can reach the API without exceptions. Run npm run build:android after the URL is set, then cap sync ios, so the native projects carry the new bundle.

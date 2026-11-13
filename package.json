@@ -34,7 +34,8 @@
     "worker:ingest": "tsx server/ingestion/run-worker.ts",
     "worker:once": "tsx server/ingestion/run-worker.ts --once",
     "db:seed": "tsx server/ingestion/seed.ts",
-    "test:db": "node scripts/test-db.cjs"
+    "test:db": "node scripts/test-db.cjs",
+    "release:check-api": "node scripts/require-api-url.cjs"
   },
   "build": {
     "appId": "com.cyberkiwi.client",

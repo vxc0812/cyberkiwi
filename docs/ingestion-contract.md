@@ -71,19 +71,25 @@ Applied per item, in this order. Items that fail are rejected with a reason and 
 
 ## 8. Read API (implemented, read-only)
 
-Mounted at `/api/v1` by `server/api/readApi.ts`. Clients read persisted data only. No endpoint fetches a URL, and POST, PUT and DELETE are not routed.
+Mounted at `/api/v1` by `server/api/readApi.ts`. The public types are in `server/api/types.ts` and are shared with the client. Clients read persisted data only. No endpoint fetches a URL, and POST, PUT and DELETE are not routed.
 
 | Method and path | Returns |
 |---|---|
-| `GET /api/v1/stories?limit=&cursor=` | Stories, newest first, each with its sources, article references (up to 10, with `articlesTruncated`) and counts |
+| `GET /api/v1/stories?limit=&cursor=&category=&feedId=&keyword=` | Stories, newest first. Each has its sources, article references, counts, and `matchedArticleCount` |
 | `GET /api/v1/stories/:id` | One story with its articles (up to 100) |
-| `GET /api/v1/articles?feedId=&limit=&cursor=` | Articles, newest first, optionally filtered by feed |
+| `GET /api/v1/articles?limit=&cursor=&category=&feedId=&keyword=` | Articles, newest first |
 | `GET /api/v1/feeds/health` | Counts and per-feed status: `never_fetched`, `ok`, `failing`; consecutive failures; next attempt time; public error code |
-| `GET /api/v1/ingestion/runs?feedId=&status=&limit=` | Operator only. 404 unless `ADMIN_TOKEN` is set; 401 without the matching bearer token |
+| `GET /api/v1/ingestion/runs?feedId=&status=&limit=` | Operator only. 404 unless `ADMIN_TOKEN` is set; 401 without `Authorization: Bearer <token>` |
 
-**Paging:** keyset pagination on `(sortAt desc, id desc)`. Cursors are opaque base64url tokens. `limit` is 1 to 50, default 20. Invalid limits, cursors, ids and statuses return 400.
+**Envelope.** Every success response has `success: true`. Every error has `success: false` and `error: { code, message }`. Clients branch on `code`. Codes: `invalid_limit`, `invalid_cursor`, `invalid_id`, `invalid_feed_id`, `invalid_filter`, `invalid_status`, `not_found`, `unauthorized`, `store_unavailable`.
 
-**Public health view:** only the stable error code is returned (for example `HTTP_404`). Raw messages stay internal.
+**Paging.** Keyset pagination on `(sortAt desc, id desc)`. `limit` is 1 to 50, default 20. List responses carry `nextCursor` (null on the last page) and `hasMore`. Cursors are opaque base64url tokens. A cursor that does not decode returns 400 `invalid_cursor`. A well-formed cursor is never "expired": new articles do not invalidate it, and the next page continues after the same position.
+
+**Filters.** `category` is a lowercase slug (1 to 40 characters). `feedId` is a UUID. `keyword` is at most 100 characters and 10 terms; terms are separated by `|` (OR), matched case-insensitively as plain text in titles and excerpts. Regex is not interpreted. Filters combine with AND. A story matches when any member article matches; with filters, the story's `articles` contains only matching articles and `matchedArticleCount` reports how many match. An unknown category is an empty result, not an error.
+
+**Operator token.** Read only from the `Authorization: Bearer` header. A token in the query string is ignored. The comparison is constant time over SHA-256 digests, and the token is never logged.
+
+**Public health view.** Only the stable error code is returned (for example `HTTP_404`). Raw messages stay internal.
 
 ## 9. Stories
 
@@ -100,6 +106,6 @@ Ordering keys: `Article.sortAt` and `Story.sortAt` are the publish date, falling
 ## 10. Out of scope for this version
 
 - Semantic clustering across different URLs (later Phase 1 follow-up).
-- Authentication for end users (Phase 2). The operator token is a temporary guard.
+- Authentication for end users (Phase 2). The operator token is a temporary guard, and the read API is not yet protected for public deployment.
 - Full-text article bodies. Only excerpts are stored.
-- Client changes. The client stays unchanged until this contract is reviewed and stable.
+- Client-side feed editing. It stays local until authenticated write endpoints exist.
