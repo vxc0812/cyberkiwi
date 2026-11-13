@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Settings, RotateCcw, Volume2, Clock, LayoutGrid, BellRing, Sparkles, AlertTriangle, Send, Info, Sun, Moon, Palette, Globe, CheckCircle2, Eye, EyeOff, Layers, Monitor, Keyboard, BookOpen } from 'lucide-react';
 import { AppSettings, AccentColor, DeduplicationSettings } from '../types';
 import { getTranslation } from '../i18n/translations';
@@ -49,11 +49,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [geminiValidation, setGeminiValidation] = useState<{ status: 'idle' | 'valid' | 'invalid'; message?: string }>({ status: 'idle' });
   const [autoStart, setAutoStart] = useState<boolean>(settings.launchOnStartup ?? false);
   const [minimizeToTray, setMinimizeToTray] = useState<boolean>(settings.minimizeToTray ?? true);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron);
   const t = getTranslation(settings.language);
 
   useEffect(() => {
     if (!isOpen) return;
+    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => modalRef.current?.focus(), 0);
     checkNotificationPermission().then((status) => {
       setPermissionState(status);
     });
@@ -61,6 +65,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       window.electronAPI.getAutoStart().then((enabled) => setAutoStart(enabled)).catch(() => {});
       window.electronAPI.getMinimizeToTray().then((enabled) => setMinimizeToTray(enabled)).catch(() => {});
     }
+    return () => {
+      window.clearTimeout(focusTimer);
+      previouslyFocusedRef.current?.focus?.();
+    };
   }, [isOpen, isElectron]);
 
   if (!isOpen) return null;
@@ -190,8 +198,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className={`w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh] ${
+    <div role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div ref={modalRef} tabIndex={-1} className={`w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh] ${
         settings.theme === 'dark' ? 'bg-neutral-900 border-neutral-700 text-neutral-100' : 'bg-white border-neutral-300 text-neutral-900'
       }`}>
         
@@ -201,7 +209,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         }`}>
           <div className="flex items-center gap-2">
             <Settings className="w-5 h-5 text-orange-500" />
-            <h3 className="font-black text-sm uppercase tracking-wider">{t.settings.title}</h3>
+            <h3 id="settings-modal-title" className="font-black text-sm">{t.settings.title}</h3>
           </div>
           <button
             onClick={onClose}
