@@ -1,4 +1,4 @@
-import { RssFeed } from '../types';
+import { RssFeed, FeedCategory } from '../types';
 
 /**
  * Escapes characters for safe inclusion in XML attributes and elements.
@@ -27,7 +27,7 @@ export function unescapeXml(str: string): string {
 }
 
 /**
- * Maps arbitrary category strings to supported Radar RSS categories.
+ * Maps arbitrary category strings to supported CyberKiwi categories.
  */
 export function normalizeCategory(categoryStr?: string | null): RssFeed['category'] {
   if (!categoryStr) return 'custom';
@@ -47,8 +47,9 @@ export function normalizeCategory(categoryStr?: string | null): RssFeed['categor
 /**
  * Returns a fitting emoji icon based on feed category.
  */
-export function getCategoryIcon(cat: RssFeed['category']): string {
+export function getCategoryIcon(cat: FeedCategory): string {
   switch (cat) {
+    // Legacy categories
     case 'tech': return '💻';
     case 'ai': return '🤖';
     case 'brazil': return '🇧🇷';
@@ -56,6 +57,22 @@ export function getCategoryIcon(cat: RssFeed['category']): string {
     case 'finance': return '📈';
     case 'sports': return '⚽';
     case 'entertainment': return '🎬';
+    // Cybersec categories
+    case 'vulnerabilities': return '🔴';
+    case 'vendor-advisories': return '🪟';
+    case 'threat-intel': return '🕵️';
+    case 'exploits': return '💣';
+    case 'malware': return '🦠';
+    case 'news': return '📰';
+    case 'cloud': return '☁️';
+    case 'iot': return '📱';
+    case 'appsec': return '🛠️';
+    case 'devsecops': return '⚙️';
+    case 'privacy': return '🕵️‍♀️';
+    case 'crypto': return '🔐';
+    case 'cert': return '🇺🇸';
+    case 'bugbounty': return '🎁';
+    case 'podcasts': return '🎧';
     default: return '🔗';
   }
 }
@@ -63,7 +80,8 @@ export function getCategoryIcon(cat: RssFeed['category']): string {
 /**
  * Returns user-friendly category folder names for OPML export.
  */
-const CATEGORY_NAMES: Record<RssFeed['category'], string> = {
+const CATEGORY_NAMES: Record<FeedCategory, string> = {
+  // Legacy categories
   tech: 'Technology',
   ai: 'Artificial Intelligence',
   brazil: 'Brazil News',
@@ -72,12 +90,28 @@ const CATEGORY_NAMES: Record<RssFeed['category'], string> = {
   sports: 'Sports',
   entertainment: 'Entertainment & Gaming',
   custom: 'Custom Feeds',
+  // Cybersec categories
+  vulnerabilities: 'Vulnerabilities & CVEs',
+  'vendor-advisories': 'Vendor Advisories',
+  'threat-intel': 'Threat Intelligence',
+  exploits: 'Exploits & PoCs',
+  malware: 'Malware Analysis',
+  news: 'Security News',
+  cloud: 'Cloud Security',
+  iot: 'IoT Security',
+  appsec: 'Application Security',
+  devsecops: 'DevSecOps',
+  privacy: 'Privacy',
+  crypto: 'Cryptography',
+  cert: 'CERT/CSIRT Alerts',
+  bugbounty: 'Bug Bounty & VDP',
+  podcasts: 'Security Podcasts',
 };
 
 /**
  * Exports a list of RSS feeds to standard OPML 2.0 XML format.
  */
-export function exportFeedsToOpml(feeds: RssFeed[], title = 'Radar RSS Subscriptions'): string {
+export function exportFeedsToOpml(feeds: RssFeed[], title = 'CyberKiwi Subscriptions'): string {
   const dateStr = new Date().toUTCString();
 
   // Group feeds by category

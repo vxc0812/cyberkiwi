@@ -1,6 +1,6 @@
 import { NewsItem } from '../types';
 
-const BOOKMARKS_KEY = 'radar_rss_bookmarks_v1';
+const BOOKMARKS_KEY = 'cyberkiwi_service_bookmarks_v1';
 
 export function getSavedBookmarks(): NewsItem[] {
   try {
@@ -39,7 +39,7 @@ export function toggleArticleBookmark(item: NewsItem): boolean {
     }
 
     localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(updated));
-    window.dispatchEvent(new CustomEvent('radarrss:bookmarks_updated', { detail: { bookmarks: updated, isSaved } }));
+    window.dispatchEvent(new CustomEvent('cyberkiwi:bookmarks_updated', { detail: { bookmarks: updated, isSaved } }));
     return isSaved;
   } catch (err) {
     console.error('Erro ao alternar favorito:', err);
@@ -52,7 +52,7 @@ export function removeArticleBookmark(id: string): void {
     const bookmarks = getSavedBookmarks();
     const updated = bookmarks.filter(b => b.id !== id && b.link !== id);
     localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(updated));
-    window.dispatchEvent(new CustomEvent('radarrss:bookmarks_updated', { detail: { bookmarks: updated } }));
+    window.dispatchEvent(new CustomEvent('cyberkiwi:bookmarks_updated', { detail: { bookmarks: updated } }));
   } catch (err) {
     console.error('Erro ao remover favorito:', err);
   }

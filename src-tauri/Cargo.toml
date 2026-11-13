@@ -1,17 +1,17 @@
 [package]
-name = "radar-rss"
+name = "cyberkiwi"
 version = "0.2.0"
-description = "Radar RSS Desktop"
+description = "CyberKiwi Desktop"
 authors = ["Dzerivado"]
 license = "MIT"
-repository = "https://github.com/dznass-cmd/RadarRSS"
+repository = "https://github.com/cyberkiwi/cyberkiwi-client"
 edition = "2024"
 rust-version = "1.90"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
-name = "radar_rss_lib"
+name = "cyberkiwi_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

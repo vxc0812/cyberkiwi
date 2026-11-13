@@ -1,4 +1,4 @@
-// Electron main process for the "Radar RSS" desktop app.
+// Electron main process for the "CyberKiwi" desktop app.
 // Starts the bundled Express server (dist/server.cjs) on a free local port
 // and opens the app in a native window with Windows and Linux integration.
 const { app, BrowserWindow, shell, dialog, Menu, Tray, ipcMain, Notification, screen, clipboard, nativeImage } = require('electron');
@@ -10,8 +10,8 @@ const net = require('net');
 const dotenv = require('dotenv');
 
 // Set Application User Model ID and Name for Windows notifications and taskbar
-app.setName('Radar RSS');
-if (process.platform === 'win32') app.setAppUserModelId('com.dznasscmd.radarrss');
+app.setName('CyberKiwi');
+if (process.platform === 'win32') app.setAppUserModelId('com.cyberkiwi.client');
 if (process.platform === 'linux') app.setDesktopName('radar-rss.desktop');
 const { createAutoStart } = require('./autostart.cjs');
 const autoStart = createAutoStart(app);
@@ -51,11 +51,11 @@ function getAppIconPaths() {
 
 function registerWindowsAumid(icoPath, pngPath) {
   if (process.platform !== 'win32') return;
-  const aumidKey = 'HKCU\\Software\\Classes\\AppUserModelId\\com.dznasscmd.radarrss';
+  const aumidKey = 'HKCU\\Software\\Classes\\AppUserModelId\\com.cyberkiwi.client';
   const iconPath = (icoPath && fs.existsSync(icoPath)) ? `${icoPath},0` : (pngPath || process.execPath);
 
   try {
-    execFile('reg.exe', ['add', aumidKey, '/v', 'DisplayName', '/d', 'Radar RSS', '/f'], (err) => {
+    execFile('reg.exe', ['add', aumidKey, '/v', 'DisplayName', '/d', 'CyberKiwi', '/f'], (err) => {
       if (err) debugLog('Notice: reg add DisplayName failed:', err?.message || err);
     });
     execFile('reg.exe', ['add', aumidKey, '/v', 'IconUri', '/d', iconPath, '/f'], (err) => {
@@ -87,7 +87,7 @@ function registerWindowsShortcut(icoPath, pngPath) {
   if (process.platform !== 'win32') return;
   try {
     const programsDir = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
-    const shortcutPath = path.join(programsDir, 'Radar RSS.lnk');
+    const shortcutPath = path.join(programsDir, 'CyberKiwi.lnk');
     const staleElectronShortcut = path.join(programsDir, 'Electron.lnk');
 
     // Clean up stale electron development shortcut if present
@@ -112,10 +112,10 @@ function registerWindowsShortcut(icoPath, pngPath) {
     shell.writeShortcutLink(shortcutPath, op, {
       target: targetPath,
       args: targetArgs,
-      description: 'Radar RSS - Leitor de Notícias Inteligente',
+      description: 'CyberKiwi - Leitor de Notícias Inteligente',
       icon: iconToUse,
       iconIndex: 0,
-      appUserModelId: 'com.dznasscmd.radarrss',
+      appUserModelId: 'com.cyberkiwi.client',
     });
     debugLog('Created/verified Start Menu shortcut with AppUserModelId at:', shortcutPath, 'icon:', iconToUse);
   } catch (err) {
@@ -324,12 +324,12 @@ function createTray(iconPath) {
     const isAutoStart = autoStart.get();
     const contextMenu = Menu.buildFromTemplate([
       {
-        label: `Radar RSS v${app.getVersion()}`,
+        label: `CyberKiwi v${app.getVersion()}`,
         enabled: false,
       },
       { type: 'separator' },
       {
-        label: 'Abrir Radar RSS',
+        label: 'Abrir CyberKiwi',
         click: () => showAndFocusWindow(),
       },
       {
@@ -375,7 +375,7 @@ function createTray(iconPath) {
       },
       { type: 'separator' },
       {
-        label: 'Sair do Radar RSS',
+        label: 'Sair do CyberKiwi',
         click: () => {
           isQuitting = true;
           app.quit();
@@ -386,7 +386,7 @@ function createTray(iconPath) {
     tray.setContextMenu(contextMenu);
   };
 
-  tray.setToolTip('Radar RSS - Leitor de Notícias Inteligente');
+  tray.setToolTip('CyberKiwi - Leitor de Notícias Inteligente');
   updateContextMenu();
 
   tray.on('click', () => {
@@ -528,7 +528,7 @@ function setupIpcHandlers() {
       }
 
       const notif = new Notification({
-        title: options.title || 'Radar RSS',
+        title: options.title || 'CyberKiwi',
         body: options.body || '',
         icon: notifIcon,
         silent: options.silent || false,
@@ -645,7 +645,7 @@ app.whenReady().then(async () => {
     show: !isHidden,
     autoHideMenuBar: true,
     backgroundColor: '#0a0b0e',
-    title: 'Radar RSS',
+    title: 'CyberKiwi',
     icon: windowIcon,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -712,7 +712,7 @@ app.whenReady().then(async () => {
         hasShownTrayBalloon = true;
         tray.displayBalloon({
           iconType: 'info',
-          title: 'Radar RSS em Segundo Plano',
+          title: 'CyberKiwi em Segundo Plano',
           content: 'O aplicativo continua ativo na bandeja do sistema para monitorar notícias em tempo real.',
         });
       }
@@ -789,7 +789,7 @@ function supportsAutoUpdates() {
 
 async function checkForUpdates() {
   if (!supportsAutoUpdates()) {
-    await shell.openExternal('https://github.com/dznass-cmd/RadarRSS/releases/latest');
+    await shell.openExternal('https://github.com/cyberkiwi/cyberkiwi-client/releases/latest');
     return null;
   }
   return autoUpdater.checkForUpdates();

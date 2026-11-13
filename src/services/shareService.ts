@@ -21,7 +21,7 @@ export async function shareArticle(data: ShareData): Promise<{ success: boolean;
         title: data.title,
         text: data.text || data.title,
         url: data.url,
-        dialogTitle: data.dialogTitle || 'Compartilhar notícia via Radar RSS',
+        dialogTitle: data.dialogTitle || 'Compartilhar notícia via CyberKiwi',
       });
       return { success: true, method: 'native' };
     }

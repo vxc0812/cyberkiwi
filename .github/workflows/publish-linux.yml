@@ -47,7 +47,7 @@ jobs:
             exit 0
           fi
           cat > /tmp/linux-release-notes.md <<'NOTES'
-          ## Radar RSS para Linux
+          ## CyberKiwi para Linux
 
           Primeira versão desktop para Linux x64 (Intel/AMD), com os mesmos recursos de leitura RSS, curadoria com Gemini e organização de notícias do aplicativo desktop.
 
@@ -60,7 +60,7 @@ jobs:
 
           Esta release contém os pacotes Linux. Versões anteriores para Windows e Android continuam disponíveis nas releases anteriores.
           NOTES
-          gh release create "$tag" --target "$GITHUB_SHA" --title "Radar RSS $tag — Linux" --notes-file /tmp/linux-release-notes.md --draft
+          gh release create "$tag" --target "$GITHUB_SHA" --title "CyberKiwi $tag — Linux" --notes-file /tmp/linux-release-notes.md --draft
           shopt -s nullglob
           assets=(release/*.AppImage release/*.AppImage.blockmap release/*.deb release/latest-linux.yml)
           gh release upload "$tag" "${assets[@]}"

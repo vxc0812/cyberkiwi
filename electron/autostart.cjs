@@ -5,7 +5,7 @@ const path = require('node:path');
 function createAutoStart(app, { platform = process.platform, env = process.env, execPath = process.execPath } = {}) {
   const configDir = env.XDG_CONFIG_HOME && path.isAbsolute(env.XDG_CONFIG_HOME)
     ? env.XDG_CONFIG_HOME : path.join(app.getPath('home'), '.config');
-  const desktopFile = path.join(configDir, 'autostart', 'com.dznasscmd.radarrss.desktop');
+  const desktopFile = path.join(configDir, 'autostart', 'com.cyberkiwi.client.desktop');
   const quote = (value) => {
     if (/[\r\n\0]/.test(value)) throw new Error('Invalid autostart executable path');
     // Exec arguments have their own quoting, followed by desktop-entry escaping.
@@ -30,7 +30,7 @@ function createAutoStart(app, { platform = process.platform, env = process.env, 
       if (enabled) {
         const executable = app.isPackaged ? (env.APPIMAGE || execPath) : execPath;
         const args = app.isPackaged ? [executable] : [executable, app.getAppPath()];
-        const entry = '[Desktop Entry]\nType=Application\nName=Radar RSS\nExec=' + args.map(quote).join(' ') + '\nTerminal=false\nX-GNOME-Autostart-enabled=true\n';
+        const entry = '[Desktop Entry]\nType=Application\nName=CyberKiwi\nExec=' + args.map(quote).join(' ') + '\nTerminal=false\nX-GNOME-Autostart-enabled=true\n';
         fs.mkdirSync(path.dirname(desktopFile), { recursive: true });
         fs.writeFileSync(desktopFile, entry, { mode: 0o644 });
       } else {

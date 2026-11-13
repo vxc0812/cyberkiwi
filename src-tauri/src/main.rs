@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-  radar_rss_lib::run();
+  cyberkiwi_lib::run();
 }

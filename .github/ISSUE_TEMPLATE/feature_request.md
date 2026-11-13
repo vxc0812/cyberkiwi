@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea or new feature for Radar RSS
+about: Suggest an idea or new feature for CyberKiwi
 title: '[FEATURE] '
 labels: enhancement
 assignees: ''

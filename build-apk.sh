@@ -1,13 +1,13 @@
 #!/bin/bash
 # ============================================
-# Radar RSS - Android APK Build Script
+# CyberKiwi - Android APK Build Script
 # Run this manually in Termux:
-#   cd RadarRSS && bash build-apk.sh
+#   cd CyberKiwi && bash build-apk.sh
 # ============================================
 
 set -e
 
-echo "📡 Radar RSS - Android APK Build"
+echo "📡 CyberKiwi - Android APK Build"
 echo "================================="
 
 # Check prerequisites
@@ -27,10 +27,10 @@ fi
 echo "✅ Java $(java -version 2>&1 | head -1)"
 
 if [ ! -f "package.json" ]; then
-  echo "❌ Run this script from the RadarRSS project root directory"
+  echo "❌ Run this script from the CyberKiwi project root directory"
   exit 1
 fi
-echo "✅ In RadarRSS project directory"
+echo "✅ In CyberKiwi project directory"
 
 # Step 1: Install dependencies
 echo ""

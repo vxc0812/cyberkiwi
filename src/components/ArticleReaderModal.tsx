@@ -308,7 +308,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
       title: displayTitle,
       text: displaySnippet,
       url: displayLink,
-      dialogTitle: `${displayTitle} - RADAR RSS`,
+      dialogTitle: `${displayTitle} - CYBERKIWI`,
     });
     if (res.method === 'clipboard') {
       setCopied(true);

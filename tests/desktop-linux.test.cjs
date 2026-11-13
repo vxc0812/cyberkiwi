@@ -11,7 +11,7 @@ function fixture(t, overrides = {}) {
   const app = { isPackaged: true, getPath: () => home, getAppPath: () => '/source/Radar RSS' };
   const env = { XDG_CONFIG_HOME: path.join(home, 'custom-config'), APPIMAGE: '/apps/Radar RSS.AppImage' };
   const settings = { platform: 'linux', execPath: '/usr/bin/radar-rss', env, ...overrides };
-  return { app, env, home, settings, file: path.join(env.XDG_CONFIG_HOME, 'autostart/com.dznasscmd.radarrss.desktop') };
+  return { app, env, home, settings, file: path.join(env.XDG_CONFIG_HOME, 'autostart/com.cyberkiwi.client.desktop') };
 }
 
 test('Linux AppImage autostart uses its permanent path and can be disabled', (t) => {
@@ -57,7 +57,7 @@ test('Linux ignores a relative XDG_CONFIG_HOME and honors desktop disable settin
   f.env.XDG_CONFIG_HOME = 'relative';
   const auto = createAutoStart(f.app, f.settings);
   auto.set(true);
-  const file = path.join(f.home, '.config/autostart/com.dznasscmd.radarrss.desktop');
+  const file = path.join(f.home, '.config/autostart/com.cyberkiwi.client.desktop');
   assert.ok(fs.existsSync(file));
   fs.appendFileSync(file, 'X-GNOME-Autostart-enabled=false\n');
   assert.equal(auto.get(), false);

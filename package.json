@@ -1,16 +1,16 @@
 {
-  "name": "radar-rss",
-  "description": "Real-time dynamic RSS news reader with customizable modular blocks, AI curation & summaries powered by Google Gemini, native Android app, and Windows and Linux desktop support.",
-  "author": "Freebuff",
+  "name": "cyberkiwi-client",
+  "description": "CyberKiwi - Cybersecurity news intelligence client. Real-time threat intelligence, CVE alerts, vulnerability feeds, and AI-powered briefings.",
+  "author": "CyberKiwi",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build && node scripts/build-server.mjs",
     "start": "node dist/server.cjs",
-    "test": "tsx tests/clustering.test.ts && tsx tests/opml.test.ts && tsx tests/readability.test.ts",
+    "test": "tsx tests/clustering.test.ts && tsx tests/opml.test.ts && tsx tests/readability.test.ts && tsx tests/netSafety.test.ts",
     "make-icon": "node scripts/make-icon.js",
     "build:win": "npm run build && npm run make-icon && electron-builder --win",
     "publish:win": "npm run build && npm run make-icon && electron-builder --win --publish always",
@@ -27,8 +27,8 @@
     "test:desktop": "node --test tests/desktop-linux.test.cjs"
   },
   "build": {
-    "appId": "com.dznasscmd.radarrss",
-    "productName": "Radar RSS",
+    "appId": "com.cyberkiwi.client",
+    "productName": "CyberKiwi",
     "asar": false,
     "directories": {
       "output": "release"
@@ -52,13 +52,13 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Radar RSS"
+      "shortcutName": "CyberKiwi"
     },
     "publish": [
       {
         "provider": "github",
-        "owner": "dznass-cmd",
-        "repo": "RadarRSS"
+        "owner": "cyberkiwi",
+        "repo": "cyberkiwi-client"
       }
     ],
     "linux": {
@@ -69,13 +69,13 @@
       ],
       "category": "Network",
       "artifactName": "${name}-${version}-${arch}.${ext}",
-      "maintainer": "Freebuff <187990890+dznass-cmd@users.noreply.github.com>",
+      "maintainer": "CyberKiwi <hello@cyberkiwi.app>",
       "desktop": {
         "entry": {
-          "StartupWMClass": "Radar RSS"
+          "StartupWMClass": "CyberKiwi"
         }
       },
-      "executableName": "radar-rss"
+      "executableName": "cyberkiwi"
     }
   },
   "dependencies": {
@@ -83,9 +83,12 @@
     "@capacitor/app": "^8.1.1",
     "@capacitor/core": "^8.5.0",
     "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.6.2",
+    "@capacitor/keyboard": "^8.0.6",
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/preferences": "^8.0.1",
     "@capacitor/share": "^8.0.1",
+    "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.3",
     "@google/genai": "^2.4.0",
     "@mozilla/readability": "^0.6.0",
@@ -93,6 +96,7 @@
     "dotenv": "^17.2.3",
     "electron-updater": "^6.8.9",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.4",
     "linkedom": "^0.18.15",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",

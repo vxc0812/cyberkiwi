@@ -1,14 +1,14 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.dznasscmd.radarrss"
+    namespace = "com.cyberkiwi.client"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.dznasscmd.radarrss"
+        applicationId "com.cyberkiwi.client"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 10
-        versionName "0.1.0"
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -18,9 +18,9 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file('radar-rss-release.keystore')
+            storeFile file('cyberkiwi-release.keystore')
             storePassword 'REDACTED'
-            keyAlias 'radarrss'
+            keyAlias 'cyberkiwi'
             keyPassword 'REDACTED'
             v1SigningEnabled true
             v2SigningEnabled true

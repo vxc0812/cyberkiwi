@@ -263,7 +263,7 @@ if (existsSync(publicIconPath)) {
   const tauriIco = join(rootDir, 'src-tauri', 'icons', 'icon.ico');
   if (existsSync(tauriIco)) {
     copyFileSync(tauriIco, outIcoPath);
-    console.log('✓ Synchronized Radar RSS icon from public/icon.png and src-tauri/icons/icon.ico');
+    console.log('✓ Synchronized CyberKiwi icon from public/icon.png and src-tauri/icons/icon.ico');
   } else if (!tryGenerateWithPowerShell()) {
     generatePureNode();
   }

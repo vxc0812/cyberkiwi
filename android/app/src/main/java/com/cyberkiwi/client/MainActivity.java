@@ -1,4 +1,4 @@
-package com.dznasscmd.radarrss;
+package com.cyberkiwi.client;
 
 import com.getcapacitor.BridgeActivity;
 

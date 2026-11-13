@@ -2,7 +2,7 @@ import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { LocalNotifications, ActionPerformed } from '@capacitor/local-notifications';
 import { NewsItem } from '../types';
 
-export const NOTIFICATION_CHANNEL_ID = 'radar_rss_news';
+export const NOTIFICATION_CHANNEL_ID = 'cyberkiwi_news';
 
 function stringToId(str: string): number {
   let hash = 0;
@@ -21,8 +21,8 @@ export async function initializeNotificationChannels(): Promise<void> {
   try {
     await LocalNotifications.createChannel({
       id: NOTIFICATION_CHANNEL_ID,
-      name: 'Radar RSS - Notícias e Alertas',
-      description: 'Notificações de notícias urgentes e novidades do Radar RSS',
+      name: 'CyberKiwi - Notícias e Alertas',
+      description: 'Notificações de notícias urgentes e novidades do CyberKiwi',
       importance: 4,
       visibility: 1,
       vibration: true,
@@ -126,7 +126,7 @@ export async function sendNativeNotification(options: SendNotificationOptions): 
             title: options.title,
             body: options.body,
             largeBody: options.body,
-            summaryText: 'Radar RSS',
+            summaryText: 'CyberKiwi',
             channelId: NOTIFICATION_CHANNEL_ID,
             autoCancel: true,
             isExactNotification: false,

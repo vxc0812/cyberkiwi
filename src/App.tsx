@@ -9,8 +9,8 @@ import { AICuratorModal } from './components/AICuratorModal';
 import { SettingsModal } from './components/SettingsModal';
 import { GlobalFeedsModal } from './components/GlobalFeedsModal';
 import { ToastNotificationContainer } from './components/ToastNotificationContainer';
-import { DEFAULT_FEEDS } from './data/defaultFeeds';
-import { DEFAULT_BLOCKS } from './data/defaultBlocks';
+import { CYBERSEC_DEFAULT_FEEDS } from './data/cybersecFeeds';
+import { CYBERSEC_DEFAULT_BLOCKS } from './data/cybersecBlocks';
 import { DynamicBlock, NewsItem, RssFeed, AppSettings, BlockLayout, ToastItem } from './types';
 import { getAccent } from './utils/theme';
 import { Bookmark, Sparkles, Plus, Radio, Layers, RefreshCw, Archive, Trash2, CheckCircle2 } from 'lucide-react';
@@ -29,24 +29,24 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
 
 const STORAGE_KEYS = {
-  BLOCKS: 'radar_rss_blocks_v1',
-  FEEDS: 'radar_rss_feeds_v1',
-  BOOKMARKS: 'radar_rss_bookmarks_v1',
-  SETTINGS: 'radar_rss_settings_v1',
-  ARCHIVED: 'radar_rss_archived_ids_v1',
-  ARTICLES: 'radar_rss_cached_articles_v1',
+  BLOCKS: 'cyberkiwi_blocks_v1',
+  FEEDS: 'cyberkiwi_feeds_v1',
+  BOOKMARKS: 'cyberkiwi_bookmarks_v1',
+  SETTINGS: 'cyberkiwi_settings_v1',
+  ARCHIVED: 'cyberkiwi_archived_ids_v1',
+  ARTICLES: 'cyberkiwi_cached_articles_v1',
 };
 
 export default function App() {
   // --- Persistent States ---
   const [blocks, setBlocks] = useState<DynamicBlock[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.BLOCKS);
-    return saved ? JSON.parse(saved) : DEFAULT_BLOCKS;
+    return saved ? JSON.parse(saved) : CYBERSEC_DEFAULT_BLOCKS;
   });
 
   const [feeds, setFeeds] = useState<RssFeed[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.FEEDS);
-    if (!saved) return DEFAULT_FEEDS;
+    if (!saved) return CYBERSEC_DEFAULT_FEEDS;
     try {
       const parsed: RssFeed[] = JSON.parse(saved);
       const mapped = parsed.map((feed) => {
@@ -67,7 +67,7 @@ export default function App() {
         return true;
       });
     } catch {
-      return DEFAULT_FEEDS;
+      return CYBERSEC_DEFAULT_FEEDS;
     }
   });
 
@@ -831,9 +831,9 @@ export default function App() {
     if (isNativePlatform()) {
       try {
         await Share.share({
-          title: 'Radar RSS Backup',
+          title: 'CyberKiwi Backup',
           text: jsonString,
-          dialogTitle: 'Exportar Backup Radar RSS',
+          dialogTitle: 'Exportar Backup CyberKiwi',
         });
         addToast({
           title: 'Backup Exportado',
@@ -851,7 +851,7 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `radar_rss_backup_${Date.now()}.json`;
+      a.download = `cyberkiwi_backup_${Date.now()}.json`;
       a.click();
       URL.revokeObjectURL(url);
       addToast({
@@ -870,12 +870,12 @@ export default function App() {
 
   // Export Feeds to OPML (Standard RSS Format)
   const handleExportOpml = async () => {
-    const opmlText = exportFeedsToOpml(feeds, 'Radar RSS Subscriptions');
+    const opmlText = exportFeedsToOpml(feeds, 'CyberKiwi Subscriptions');
 
     if (isNativePlatform()) {
       try {
         await Share.share({
-          title: 'Radar RSS OPML Export',
+          title: 'CyberKiwi OPML Export',
           text: opmlText,
           dialogTitle: settings.language === 'pt' ? 'Exportar Feeds (OPML)' : 'Export Feeds (OPML)',
         });
@@ -895,7 +895,7 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `radar_rss_feeds_${Date.now()}.opml`;
+      a.download = `cyberkiwi_feeds_${Date.now()}.opml`;
       a.click();
       URL.revokeObjectURL(url);
       addToast({
@@ -1030,8 +1030,8 @@ export default function App() {
   // Reset to Defaults
   const handleResetToDefaults = () => {
     if (confirm('Deseja redefinir os blocos e feeds para o estado inicial padrão?')) {
-      setBlocks(DEFAULT_BLOCKS);
-      setFeeds(DEFAULT_FEEDS);
+      setBlocks(CYBERSEC_DEFAULT_BLOCKS);
+      setFeeds(CYBERSEC_DEFAULT_FEEDS);
       localStorage.removeItem(STORAGE_KEYS.BLOCKS);
       localStorage.removeItem(STORAGE_KEYS.FEEDS);
       setIsSettingsOpen(false);
@@ -1298,7 +1298,7 @@ export default function App() {
             LIVE
           </span>
           <div className="overflow-hidden whitespace-nowrap text-ellipsis flex-1">
-            <span className={`${getAccent(settings.accentColor).text} font-bold`}>[RADAR ENGINE v0.2.0]</span> Syncing {feeds.filter(f => f.active).length} active feeds... <span className="text-emerald-400">Online</span> • {allNewsItems.length} articles loaded • Engine: <span className={`${settings.theme === 'dark' ? 'text-white' : 'text-neutral-900'} font-bold`}>Bento Real-time Matrix</span>
+            <span className={`${getAccent(settings.accentColor).text} font-bold`}>[CYBERKIWI ENGINE v0.2.0]</span> Syncing {feeds.filter(f => f.active).length} active feeds... <span className="text-emerald-400">Online</span> • {allNewsItems.length} articles loaded • Engine: <span className={`${settings.theme === 'dark' ? 'text-white' : 'text-neutral-900'} font-bold`}>Bento Real-time Matrix</span>
           </div>
         </footer>
 

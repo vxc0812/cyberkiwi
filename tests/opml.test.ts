@@ -59,9 +59,9 @@ const sampleFeeds: RssFeed[] = [
   },
 ];
 
-const opmlExported = exportFeedsToOpml(sampleFeeds, 'Minhas Assinaturas Radar RSS');
+const opmlExported = exportFeedsToOpml(sampleFeeds, 'Minhas Assinaturas CyberKiwi');
 assert(opmlExported.includes('<opml version="2.0">'), 'Caso 3: Exportação gera tag <opml version="2.0">');
-assert(opmlExported.includes('<title>Minhas Assinaturas Radar RSS</title>'), 'Caso 3: Título customizado é preservado no <head>');
+assert(opmlExported.includes('<title>Minhas Assinaturas CyberKiwi</title>'), 'Caso 3: Título customizado é preservado no <head>');
 assert(opmlExported.includes('xmlUrl="https://www.theverge.com/rss/index.xml"'), 'Caso 3: xmlUrl do The Verge está presente');
 assert(opmlExported.includes('xmlUrl="https://g1.globo.com/rss/g1/"'), 'Caso 3: xmlUrl do G1 está presente');
 assert(opmlExported.includes('xmlUrl="https://www.coindesk.com/arc/outboundfeeds/rss/"'), 'Caso 3: xmlUrl do CoinDesk está presente');
