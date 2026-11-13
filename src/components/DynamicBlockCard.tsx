@@ -28,6 +28,8 @@ import { Language, getTranslation } from '../i18n/translations';
 interface DynamicBlockCardProps {
   block: DynamicBlock;
   items: NewsItem[];
+  /** Which empty message to show: no matches, no active sources, or all sources failing. */
+  emptyKey?: 'noArticles' | 'noSources' | 'sourcesFailing';
   isLoading: boolean;
   onRefreshBlock: () => void;
   onSelectArticle: (item: NewsItem) => void;
@@ -48,6 +50,7 @@ interface DynamicBlockCardProps {
 export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
   block,
   items,
+  emptyKey = 'noArticles',
   isLoading,
   onRefreshBlock,
   onSelectArticle,
@@ -400,7 +403,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
           </div>
         ) : displayItems.length === 0 ? (
           <div className="py-12 text-center text-zinc-500 text-xs">
-            {t.block.noArticles}
+            {t.block[emptyKey]}
           </div>
         ) : (
           <>

@@ -14,6 +14,8 @@ import { CYBERSEC_DEFAULT_BLOCKS } from './data/cybersecBlocks';
 import { DynamicBlock, NewsItem, NewsStory, RssFeed, AppSettings, BlockLayout, ToastItem } from './types';
 import { CyberkiwiApiError, createCyberkiwiApiClient, configuredApiBaseUrl, describeApiError, storyQueryForBlock, type CyberkiwiApiClient } from './services/cyberkiwiApi';
 import { storyToNewsStory, groupItemsByStory, mergeArticles } from './services/storyMapper';
+import type { FeedHealthItem } from '../server/api/types';
+import { emptyStateFor } from './services/emptyState';
 
 /** Stories requested per page from the CyberKiwi server (the server caps this at 50). */
 const STORY_PAGE_SIZE = 50;
@@ -143,6 +145,7 @@ export default function App() {
   const [apiStatus, setApiStatus] = useState<{ state: 'idle' | 'loading' | 'ok' | 'error'; code?: string }>({ state: 'idle' });
   const [blockStories, setBlockStories] = useState<Record<string, NewsStory[]>>({});
   const blockRequestGenRef = useRef<number>(0);
+  const [sourceHealth, setSourceHealth] = useState<FeedHealthItem[] | null>(null);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -403,6 +406,25 @@ export default function App() {
     }
   }, [apiClient, blocks, addToast]);
 
+  // --- Source health from the server: decides why a block is empty ---
+  const loadSourceHealth = useCallback(async () => {
+    if (!apiClient) return;
+    try {
+      const health = await apiClient.getFeedHealth();
+      setSourceHealth(health.items);
+    } catch {
+      // Keep the previous health. Empty blocks then fall back to the generic "no matching stories".
+    }
+  }, [apiClient]);
+
+  /**
+   * Explains an empty block. "No active sources" and "all sources failing" are different problems
+   * from "no matching stories", and users should be able to tell them apart.
+   */
+  const emptyKeyForBlock = useCallback((block: DynamicBlock): 'noArticles' | 'noSources' | 'sourcesFailing' => {
+    return emptyStateFor(block, sourceHealth);
+  }, [sourceHealth]);
+
   // --- CyberKiwi server stories (when VITE_CYBERKIWI_API_BASE_URL is configured) ---
   const fetchStoriesFromServer = useCallback(async () => {
     if (!apiClient) return;
@@ -418,6 +440,7 @@ export default function App() {
       setLastUpdated(new Date());
       setApiStatus({ state: 'ok' });
       void loadBlockStories();
+      void loadSourceHealth();
     } catch (err) {
       // Keep the cached articles already on screen: this is the stale-cache path.
       const code = err instanceof CyberkiwiApiError ? err.code : 'unknown';
@@ -1394,6 +1417,7 @@ export default function App() {
                   key={block.id}
                   block={block}
                   items={blockItems}
+                  emptyKey={emptyKeyForBlock(block)}
                   isLoading={isRefreshing}
                   onRefreshBlock={fetchAllFeeds}
                   onSelectArticle={handleSelectArticle}

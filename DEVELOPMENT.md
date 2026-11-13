@@ -406,3 +406,17 @@ Before a release build, run the guard. It fails when the URL is missing, not htt
 In PowerShell, set the variable with $env:VITE_CYBERKIWI_API_BASE_URL = "https://api.example.com" before running the same commands. Local development against a loopback server may use http with ALLOW_HTTP_API=1.
 
 Android and iOS builds: Android uses cleartext only in development (capacitor.config.ts). Release builds must use https, so the packaged app can reach the API without exceptions. Run npm run build:android after the URL is set, then cap sync ios, so the native projects carry the new bundle.
+
+---
+
+## Source catalog maintenance
+
+The bundled catalog is src/data/cybersecFeeds.ts. Decisions about it (disabled sources, adapters, size overrides) are code-owned in server/ingestion/catalogPolicy.ts. A feed listed there as disabled stays in the catalog with its reason, and the dashboard explains an empty block from source health, not from guesswork.
+
+    npm run db:seed          apply the catalog decisions to the database (idempotent)
+    npm run catalog:check    read-only report: HTTP status, parse result, items, last successful fetch
+    npm run worker:once      one ingestion cycle
+
+catalog:check exits 1 when an enabled source fails, so it can gate a catalog change. NVD is read through its CVE 2.0 API adapter. NVD answers 503 at times; those runs fail, back off, and resume from the same point. An NVD API key is not used yet, so pacing keeps requests under the unauthenticated limit.
+
+Empty dashboard blocks say why they are empty: no matching stories, no active sources for the topic, or all sources for the topic failing.

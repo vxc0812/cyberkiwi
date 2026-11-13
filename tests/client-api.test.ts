@@ -6,6 +6,7 @@ import {
 } from '../src/services/cyberkiwiApi';
 import { groupItemsByStory, storyToNewsStory, articleToNewsItem, mergeArticles } from '../src/services/storyMapper';
 import { configuredApiBaseUrl, describeApiError, storyQueryForBlock } from '../src/services/cyberkiwiApi';
+import { emptyStateFor } from '../src/services/emptyState';
 import type { ArticleRef, StoriesPage, StoryItem } from '../server/api/types';
 
 let failures = 0;
@@ -211,6 +212,21 @@ async function main() {
   });
   await check('zero stories: an empty page maps to an empty block without errors', () => {
     assert.deepEqual(groupItemsByStory([], []), []);
+  });
+  await check('empty states: no sources, all failing, and no matches are reported differently', () => {
+    const health = [
+      { category: 'exploits', status: 'ok' as const },
+      { category: 'vendor-advisories', status: 'failing' as const },
+      { category: 'vendor-advisories', status: 'failing' as const },
+      { category: 'news', status: 'ok' as const },
+      { category: 'news', status: 'never_fetched' as const },
+    ];
+    assert.equal(emptyStateFor({ categoryFilter: 'all' }, health), 'noArticles');
+    assert.equal(emptyStateFor({ categoryFilter: 'exploits' }, health), 'noArticles', 'sources ok, nothing matches');
+    assert.equal(emptyStateFor({ categoryFilter: 'vendor-advisories' }, health), 'sourcesFailing');
+    assert.equal(emptyStateFor({ categoryFilter: 'cloud' }, health), 'noSources');
+    assert.equal(emptyStateFor({ categoryFilter: 'news' }, health), 'noArticles', 'never fetched is not failing');
+    assert.equal(emptyStateFor({ categoryFilter: 'exploits' }, null), 'noArticles', 'health not loaded yet');
   });
   if (failures > 0) {
     console.log(`\n${failures} client API check(s) failed.`);
