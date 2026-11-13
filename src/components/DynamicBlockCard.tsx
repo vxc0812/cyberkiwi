@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Sparkles,
   RefreshCw,
@@ -18,6 +18,7 @@ import {
   ExternalLink,
   ChevronDown,
   ChevronUp,
+  MoreHorizontal,
 } from 'lucide-react';
 import { DynamicBlock, NewsItem, NewsStory, BlockLayout, AccentColor } from '../types';
 import { getAccent } from '../utils/theme';
@@ -68,10 +69,60 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
   language = 'en',
 }) => {
   const [showSummary, setShowSummary] = useState<boolean>(!!block.aiSummary);
+  const [showControls, setShowControls] = useState<boolean>(false);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const controlsTriggerRef = useRef<HTMLButtonElement>(null);
   const acc = getAccent(accentColor);
   const t = getTranslation(language);
 
   const displayItems = items.slice(0, block.itemCount);
+
+  useEffect(() => {
+    if (!showControls) return;
+    // Menu items in DOM order. Disabled items are skipped by keyboard navigation.
+    const menuItems = (): HTMLElement[] =>
+      Array.from(controlsRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]') ?? []).filter(
+        (el) => !(el as HTMLButtonElement).disabled
+      );
+    menuItems()[0]?.focus();
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!controlsRef.current?.contains(event.target as Node)) setShowControls(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setShowControls(false);
+        controlsTriggerRef.current?.focus();
+        return;
+      }
+      if (event.key === 'Tab') {
+        setShowControls(false);
+        return;
+      }
+      const items = menuItems();
+      if (items.length === 0) return;
+      const current = items.indexOf(document.activeElement as HTMLElement);
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        items[(current + 1) % items.length].focus();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        items[(current - 1 + items.length) % items.length].focus();
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        items[0].focus();
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        items[items.length - 1].focus();
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showControls]);
 
   // Helper for source badge icon and colors (stable reference, pure function)
   const getSourceBadge = (sourceName: string) => {
@@ -235,12 +286,12 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
     }`}>
       
       {/* Block Header */}
-      <div className={`px-6 py-4 border-b flex items-center justify-between gap-3 ${
+      <div className={`relative px-6 py-4 border-b flex items-center justify-between gap-3 ${
         theme === 'dark' ? 'bg-neutral-900/60 border-neutral-700/80' : 'bg-neutral-50 border-neutral-200'
       }`}>
         <div className="flex items-center gap-3 min-w-0">
           <div className={`w-2.5 h-2.5 rounded-full ${acc.bg} shadow-xs shrink-0`} />
-          <h2 className="font-extrabold text-sm uppercase tracking-wider truncate flex items-center gap-2">
+          <h2 className="font-extrabold text-sm truncate flex items-center gap-2">
             {block.title}
             {block.filterKeyword && (
               <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded ${acc.bgLight} ${acc.textDark} border ${acc.borderLight} truncate`}>
@@ -254,84 +305,46 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
         </div>
 
         {/* Block Controls */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          
-          {/* Layout switcher buttons */}
-          <div className={`hidden sm:flex items-center p-0.5 rounded-xl border text-xs ${
-            theme === 'dark' ? 'bg-neutral-900 border-neutral-700 text-neutral-400' : 'bg-neutral-100 border-neutral-300 text-neutral-600'
-          }`}>
-            <button
-              onClick={() => onUpdateBlockLayout('hero')}
-              title={t.createBlock.layouts.hero}
-              className={`p-1 rounded-lg transition-colors ${block.layout === 'hero' ? `${acc.bg} text-black font-extrabold` : theme === 'dark' ? 'hover:text-white' : 'hover:text-neutral-900'}`}
-            >
-              <Columns className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => onUpdateBlockLayout('grid')}
-              title={t.createBlock.layouts.grid}
-              className={`p-1 rounded-lg transition-colors ${block.layout === 'grid' ? `${acc.bg} text-black font-extrabold` : theme === 'dark' ? 'hover:text-white' : 'hover:text-neutral-900'}`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => onUpdateBlockLayout('list')}
-              title={t.createBlock.layouts.list}
-              className={`p-1 rounded-lg transition-colors ${block.layout === 'list' ? `${acc.bg} text-black font-extrabold` : theme === 'dark' ? 'hover:text-white' : 'hover:text-neutral-900'}`}
-            >
-              <List className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => onUpdateBlockLayout('compact')}
-              title={t.createBlock.layouts.compact}
-              className={`p-1 rounded-lg transition-colors ${block.layout === 'compact' ? `${acc.bg} text-black font-extrabold` : theme === 'dark' ? 'hover:text-white' : 'hover:text-neutral-900'}`}
-            >
-              <MessageSquareText className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* AI Summarize Button */}
+        <div ref={controlsRef} className="flex items-center gap-1.5 shrink-0">
           <button
-            onClick={onGenerateAISummary}
-            disabled={isGeneratingAI || displayItems.length === 0}
-            title={t.block.aiSummary}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-black uppercase tracking-wider ${acc.bg} ${acc.bgHover} text-black transition-all shadow-xs`}
+            ref={controlsTriggerRef}
+            type="button"
+            aria-label="More block controls"
+            aria-expanded={showControls}
+            aria-controls={`block-controls-${block.id}`}
+            onClick={() => setShowControls((open) => !open)}
+            className={`p-1.5 rounded-xl transition-colors ${theme === 'dark' ? 'hover:bg-neutral-700 text-neutral-300' : 'hover:bg-neutral-100 text-neutral-700'}`}
           >
-            <Sparkles className={`w-3.5 h-3.5 ${isGeneratingAI ? 'animate-spin' : ''}`} />
-            <span className="hidden md:inline">{isGeneratingAI ? '...' : t.block.aiSummary}</span>
+            <MoreHorizontal className="w-4 h-4" />
           </button>
-
-          {/* Refresh Block */}
-          <button
-            onClick={onRefreshBlock}
-            disabled={isLoading}
-            title={t.block.refresh}
-            className={`p-1.5 rounded-xl transition-colors ${
-              theme === 'dark' ? 'hover:bg-neutral-700 text-neutral-400' : 'hover:bg-neutral-100 text-neutral-600'
-            }`}
-          >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? `animate-spin ${acc.text}` : ''}`} />
-          </button>
-
-          {/* Block Settings */}
-          <button
-            onClick={onEditBlock}
-            title={t.block.edit}
-            className={`p-1.5 rounded-xl transition-colors ${
-              theme === 'dark' ? 'hover:bg-neutral-700 text-neutral-400' : 'hover:bg-neutral-100 text-neutral-600'
-            }`}
-          >
-            <Settings2 className="w-4 h-4" />
-          </button>
-
-          {/* Delete Block */}
-          <button
-            onClick={onDeleteBlock}
-            title={t.block.remove}
-            className={`p-1.5 rounded-xl transition-colors text-red-400 hover:bg-red-500/10 cursor-pointer`}
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          {showControls && (
+            <div id={`block-controls-${block.id}`} className={`absolute top-full right-4 mt-2 z-30 min-w-44 rounded-xl border p-1 shadow-xl ${theme === 'dark' ? 'border-neutral-700 bg-neutral-900' : 'border-neutral-200 bg-white'}`}>
+              <div className="flex items-center gap-1 p-1" aria-label="Layout">
+                {([
+                  ['hero', Columns, t.createBlock.layouts.hero],
+                  ['grid', LayoutGrid, t.createBlock.layouts.grid],
+                  ['list', List, t.createBlock.layouts.list],
+                  ['compact', MessageSquareText, t.createBlock.layouts.compact],
+                ] as const).map(([layout, Icon, label]) => (
+                  <button
+                    type="button"
+                    key={layout}
+                    aria-label={label}
+                    role="menuitemradio"
+                    aria-checked={block.layout === layout}
+                    onClick={() => { onUpdateBlockLayout(layout); setShowControls(false); }}
+                    className={`p-1 rounded-lg ${block.layout === layout ? `${acc.bg} text-black` : theme === 'dark' ? 'text-neutral-300 hover:bg-neutral-800' : 'text-neutral-600 hover:bg-neutral-100'}`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => { onRefreshBlock(); setShowControls(false); }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-amber-500/10">{t.block.refresh}</button>
+              <button type="button" onClick={() => { onEditBlock(); setShowControls(false); }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-amber-500/10">{t.block.edit}</button>
+              <button type="button" onClick={() => { onGenerateAISummary(); setShowControls(false); }} disabled={isGeneratingAI || displayItems.length === 0} className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-amber-500/10 disabled:opacity-50">{isGeneratingAI ? t.block.generatingSummary : t.block.aiSummary}</button>
+              <button type="button" onClick={() => { onDeleteBlock(); setShowControls(false); }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-400 hover:bg-red-500/10">{t.block.remove}</button>
+            </div>
+          )}
         </div>
       </div>
 
