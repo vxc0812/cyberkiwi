@@ -8,6 +8,6 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"] ?? "postgresql://cyberkiwi:cyberkiwi@localhost:5432/cyberkiwi?schema=public",
+    url: process.env["DATABASE_URL"] ?? "postgresql://cyberkiwi:cyberkiwi@localhost:5433/cyberkiwi?schema=public",
   },
 });
