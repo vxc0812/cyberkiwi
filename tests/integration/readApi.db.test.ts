@@ -48,9 +48,9 @@ async function resetDatabase(): Promise<void> {
   );
 }
 
-async function feed(slug: string, feedUrl: string): Promise<string> {
-  const sourceId = await upsertSource(db, { slug, name: `Source ${slug}`, category: 'news' });
-  return upsertFeed(db, { sourceId, url: feedUrl, category: 'news', title: `Feed ${slug}` });
+async function feed(slug: string, feedUrl: string, category = 'news'): Promise<string> {
+  const sourceId = await upsertSource(db, { slug, name: `Source ${slug}`, category });
+  return upsertFeed(db, { sourceId, url: feedUrl, category, title: `Feed ${slug}` });
 }
 
 /** Stores items through the same normalization and write path the worker uses, then links stories. */
@@ -77,6 +77,9 @@ async function main(): Promise<void> {
   await seed(fb, [{ guid: 'shared', link: 'https://news.test/shared?utm_source=x', title: 'Shared (B)', isoDate: day(9) }], NOW);
   await seed(fa, [{ guid: 'shared-a', link: 'https://news.test/shared', title: 'Shared (A)', isoDate: day(8) }], NOW);
 
+  const ex = await feed('api-x', 'https://api-x.test/rss', 'exploits');
+  await seed(ex, [{ guid: 'x1', link: 'https://api-x.test/poc', title: 'PoC exploit for X', isoDate: day(7) }, { guid: 'x2', link: 'https://api-x.test/other', title: 'Unrelated patch notes', isoDate: day(6) }], NOW);
+
   const app = express();
   app.use('/api/v1', createReadApi(db));
   const adminApp = express();
@@ -102,7 +105,7 @@ async function main(): Promise<void> {
       pages++;
       assert.ok(pages < 10, 'pagination must terminate');
     } while (cursor);
-    assert.equal(seen.length, 6, 'five single stories plus the shared story');
+    assert.equal(seen.length, 8, 'five single stories, the shared story, and two exploit stories');
     assert.equal(new Set(seen).size, seen.length, 'no story appears twice across pages');
     const all = await get('/stories?limit=50');
     assert.deepEqual(seen, all.body.items.map((s: any) => s.id), 'pages concatenate to the full ordering');
@@ -151,7 +154,7 @@ async function main(): Promise<void> {
       assert.equal(r.body.error.code, 'invalid_limit'); assert.equal(r.body.success, false); assert.ok(r.body.error.message);
     }
     assert.equal((await get('/stories?cursor=garbage')).body.error.code, 'invalid_cursor');
-    assert.equal((await get('/articles?feedId=nope')).body.error.code, 'invalid_feed_id');
+    assert.equal((await get('/articles?feedId=nope')).body.error.code, 'invalid_filter');
     assert.equal((await get('/ingestion/runs', { authorization: `Bearer ${ADMIN}` }, adminBase)).status, 200);
     assert.equal((await get('/ingestion/runs?status=BOGUS', { authorization: `Bearer ${ADMIN}` }, adminBase)).status, 400);
   });
@@ -222,6 +225,58 @@ async function main(): Promise<void> {
     assert.equal(q.status, 401, 'token in query string is ignored');
     const basic = await get('/ingestion/runs', { authorization: `Basic ${ADMIN}` }, adminBase);
     assert.equal(basic.status, 401, 'only the Bearer scheme is accepted');
+  });
+
+  await check('filters: category returns only matching stories and only their matching articles', async () => {
+    const r = await get('/stories?category=exploits&limit=50');
+    assert.equal(r.status, 200);
+    assert.ok(r.body.items.length >= 1, 'exploit stories exist');
+    for (const s of r.body.items) {
+      assert.ok(s.articles.length >= 1);
+      assert.ok(s.articles.every((a: any) => a.source.category === 'exploits'), 'only exploit articles are returned');
+      assert.ok(s.matchedArticleCount <= s.articleCount);
+    }
+    const none = await get('/stories?category=no-such-category');
+    assert.equal(none.body.items.length, 0, 'an unknown category is an empty result, not an error');
+  });
+
+  await check('filters: keyword is case-insensitive, supports | as OR, and is literal text', async () => {
+    const poc = await get('/stories?keyword=POC');
+    assert.ok(poc.body.items.some((s: any) => s.title === 'PoC exploit for X'));
+    const or = await get('/stories?keyword=zzz-nothing|PoC');
+    assert.ok(or.body.items.some((s: any) => s.title === 'PoC exploit for X'));
+    const literal = await get('/stories?keyword=' + encodeURIComponent('.*'));
+    assert.equal(literal.body.items.length, 0, 'regex metacharacters are not interpreted');
+  });
+
+  await check('filters: feedId returns stories that contain that feed, and rejects a bad id', async () => {
+    const r = await get(`/stories?feedId=${ex}&limit=50`);
+    assert.ok(r.body.items.length >= 1);
+    assert.ok(r.body.items.every((s: any) => s.sources.some((src: any) => src.feedId === ex)));
+    assert.equal((await get('/stories?feedId=not-a-uuid')).body.error.code, 'invalid_filter');
+  });
+
+  await check('filters: filtered pages still terminate and do not repeat stories', async () => {
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    let guard = 0;
+    do {
+      const r: any = await get(`/stories?category=news&limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+      seen.push(...r.body.items.map((s: any) => s.id));
+      cursor = r.body.nextCursor;
+      guard++;
+      assert.ok(guard < 20, 'pagination terminates');
+    } while (cursor);
+    assert.equal(new Set(seen).size, seen.length, 'no story twice');
+    assert.ok(seen.length >= 1);
+  });
+
+  await check('filters: malformed category or oversized keyword are rejected with invalid_filter', async () => {
+    assert.equal((await get('/stories?category=Bad%20Cat')).body.error.code, 'invalid_filter');
+    assert.equal((await get('/stories?category=../etc')).body.error.code, 'invalid_filter');
+    assert.equal((await get('/stories?keyword=' + 'x'.repeat(101))).body.error.code, 'invalid_filter');
+    assert.equal((await get('/stories?keyword=' + Array(11).fill('a').join('|'))).body.error.code, 'invalid_filter');
+    assert.equal((await get('/articles?category=Bad%20Cat')).body.error.code, 'invalid_filter');
   });
 
   await check('no write surface: POST, PUT and DELETE are not routed', async () => {

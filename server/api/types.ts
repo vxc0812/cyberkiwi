@@ -12,6 +12,7 @@ export type ApiErrorCode =
   | 'invalid_id'
   | 'invalid_feed_id'
   | 'invalid_status'
+  | 'invalid_filter'
   | 'not_found'
   | 'unauthorized'
   | 'store_unavailable';
@@ -45,14 +46,17 @@ export interface StoryItem {
   id: string;
   title: string;
   summary: string | null;
+  /** Total articles in the story. */
   articleCount: number;
+  /** Articles in the story that match the request's filters (equals articleCount when unfiltered). */
+  matchedArticleCount: number;
   firstPublishedAt: string | null;
   lastPublishedAt: string | null;
   /** Distinct sources among the articles included in this response. */
   sources: SourceRef[];
-  /** Newest first. Up to 10 in a list response, up to 100 in a detail response. */
+  /** Newest first. Only matching articles when a filter is applied. Up to 10 in a list, 100 in a detail. */
   articles: ArticleRef[];
-  /** True when articleCount is larger than articles.length. */
+  /** True when matchedArticleCount is larger than articles.length. */
   articlesTruncated: boolean;
 }
 

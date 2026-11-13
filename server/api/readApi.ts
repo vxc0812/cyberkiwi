@@ -40,6 +40,7 @@ const ERROR_STATUS: Record<ApiErrorCode, number> = {
   invalid_id: 400,
   invalid_feed_id: 400,
   invalid_status: 400,
+  invalid_filter: 400,
   not_found: 404,
   unauthorized: 401,
   store_unavailable: 503,
@@ -51,6 +52,7 @@ const ERROR_MESSAGE: Record<ApiErrorCode, string> = {
   invalid_id: 'id must be a UUID',
   invalid_feed_id: 'feedId must be a UUID',
   invalid_status: 'status is not a known ingestion status',
+  invalid_filter: 'category must be a lowercase slug; keyword must be at most 100 characters and 10 terms',
   not_found: 'resource not found',
   unauthorized: 'missing or invalid credentials',
   store_unavailable: 'content store is temporarily unavailable',
@@ -162,6 +164,83 @@ export function distinctSources(articles: ArticleRef[]): SourceRef[] {
   return [...new Map(articles.map((a) => [a.source.feedId, a.source])).values()];
 }
 
+// ---------------------------------------------------------------------------
+// Filters (server-side, so each block asks for the subset it needs)
+// ---------------------------------------------------------------------------
+
+export interface ArticleFilters {
+  category?: string;
+  feedId?: string;
+  /** Lowercase-insensitive substring terms, combined with OR. Literal text, never a regex. */
+  keywords: string[];
+}
+
+const CATEGORY_PATTERN = /^[a-z0-9-]{1,40}$/;
+const MAX_KEYWORD_CHARS = 100;
+const MAX_KEYWORD_TERMS = 10;
+const MAX_TERM_CHARS = 50;
+
+/**
+ * Parses ?category=, ?feedId= and ?keyword=. Keyword terms are separated by "|" (OR), for example
+ * "critical|zero-day". Terms are matched as plain text in article titles and excerpts.
+ */
+export function parseFilters(q: Record<string, unknown>):
+  | { ok: true; filters: ArticleFilters }
+  | { ok: false } {
+  const filters: ArticleFilters = { keywords: [] };
+
+  if (q.category !== undefined) {
+    if (typeof q.category !== 'string' || !CATEGORY_PATTERN.test(q.category)) return { ok: false };
+    filters.category = q.category;
+  }
+
+  if (q.feedId !== undefined) {
+    if (typeof q.feedId !== 'string' || !UUID.test(q.feedId)) return { ok: false };
+    filters.feedId = q.feedId;
+  }
+
+  if (q.keyword !== undefined) {
+    if (typeof q.keyword !== 'string' || q.keyword.length > MAX_KEYWORD_CHARS) return { ok: false };
+    const terms = q.keyword
+      .split('|')
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0);
+    if (terms.length > MAX_KEYWORD_TERMS || terms.some((t) => t.length > MAX_TERM_CHARS)) return { ok: false };
+    filters.keywords = terms;
+  }
+
+  return { ok: true, filters };
+}
+
+/** Prisma condition for one article, shared by article lists and story membership. */
+export function articleWhere(f: ArticleFilters): Record<string, unknown> {
+  const and: Record<string, unknown>[] = [];
+  if (f.category || f.feedId) {
+    and.push({
+      feed: {
+        ...(f.category ? { category: f.category } : {}),
+        ...(f.feedId ? { id: f.feedId } : {}),
+      },
+    });
+  }
+  if (f.keywords.length > 0) {
+    and.push({
+      OR: f.keywords.flatMap((t) => [
+        { title: { contains: t, mode: 'insensitive' } },
+        { excerpt: { contains: t, mode: 'insensitive' } },
+      ]),
+    });
+  }
+  return and.length > 0 ? { AND: and } : {};
+}
+
+/** A story matches when at least one of its articles matches. */
+export function storyWhere(f: ArticleFilters): Record<string, unknown> {
+  const inner = articleWhere(f);
+  if (Object.keys(inner).length === 0) return {};
+  return { articles: { some: { article: inner } } };
+}
+
 const articleSelect = {
   id: true,
   title: true,
@@ -246,15 +325,20 @@ export function createReadApi(db: PrismaClient, options: ReadApiOptions = {}): R
     return typeof raw === 'string' && UUID.test(raw) ? { ok: true, value: raw } : { ok: false };
   };
 
-  // GET /stories?limit=&cursor=  (story-first, newest first)
+  // GET /stories?limit=&cursor=&category=&feedId=&keyword=  (story-first, newest first)
+  // With filters, a story is included when any member article matches, and only matching
+  // articles are returned in it.
   router.get('/stories', async (req: Request, res: Response) => {
     const limit = parseLimit(req.query.limit);
     if (!limit.ok) return sendError(res, 'invalid_limit');
     const cursor = parseCursorParam(req.query.cursor);
     if (!cursor.ok) return sendError(res, 'invalid_cursor');
+    const filters = parseFilters(req.query as Record<string, unknown>);
+    if (!filters.ok) return sendError(res, 'invalid_filter');
+    const member = { article: articleWhere(filters.filters) };
     try {
       const rows = await db.story.findMany({
-        where: afterCursor(cursor.cursor) as any,
+        where: { AND: [afterCursor(cursor.cursor), storyWhere(filters.filters)] } as any,
         orderBy: [{ sortAt: 'desc' }, { id: 'desc' }],
         take: limit.value + 1,
         select: {
@@ -265,7 +349,9 @@ export function createReadApi(db: PrismaClient, options: ReadApiOptions = {}): R
           firstPublishedAt: true,
           lastPublishedAt: true,
           sortAt: true,
+          _count: { select: { articles: { where: member as any } } },
           articles: {
+            where: member as any,
             take: MAX_ARTICLES_PER_STORY,
             orderBy: { article: { sortAt: 'desc' } },
             select: { article: { select: articleSelect } },
@@ -275,7 +361,9 @@ export function createReadApi(db: PrismaClient, options: ReadApiOptions = {}): R
       const page = pageOf(rows, limit.value);
       const body: StoriesPage = {
         success: true,
-        items: page.items.map((s) => storyItem(s, s.articles.map((l) => articleView(l.article as ArticleWithFeed)))),
+        items: page.items.map((s) =>
+          storyItem(s, s.articles.map((l) => articleView(l.article as ArticleWithFeed)), s._count.articles)
+        ),
         nextCursor: page.nextCursor,
         hasMore: page.hasMore,
       };
@@ -323,11 +411,11 @@ export function createReadApi(db: PrismaClient, options: ReadApiOptions = {}): R
     if (!limit.ok) return sendError(res, 'invalid_limit');
     const cursor = parseCursorParam(req.query.cursor);
     if (!cursor.ok) return sendError(res, 'invalid_cursor');
-    const feed = parseUuidParam(req.query.feedId);
-    if (!feed.ok) return sendError(res, 'invalid_feed_id');
+    const filters = parseFilters(req.query as Record<string, unknown>);
+    if (!filters.ok) return sendError(res, 'invalid_filter');
     try {
       const rows = await db.article.findMany({
-        where: { ...(feed.value ? { feedId: feed.value } : {}), ...afterCursor(cursor.cursor) } as any,
+        where: { AND: [articleWhere(filters.filters), afterCursor(cursor.cursor)] } as any,
         orderBy: [{ sortAt: 'desc' }, { id: 'desc' }],
         take: limit.value + 1,
         select: articleSelect,
@@ -451,17 +539,19 @@ function storyItem(
     firstPublishedAt: Date | null;
     lastPublishedAt: Date | null;
   },
-  articles: ArticleRef[]
+  articles: ArticleRef[],
+  matchedArticleCount: number = s.articleCount
 ): StoryItem {
   return {
     id: s.id,
     title: s.title,
     summary: s.summary,
     articleCount: s.articleCount,
+    matchedArticleCount,
     firstPublishedAt: iso(s.firstPublishedAt),
     lastPublishedAt: iso(s.lastPublishedAt),
     sources: distinctSources(articles),
     articles,
-    articlesTruncated: s.articleCount > articles.length,
+    articlesTruncated: matchedArticleCount > articles.length,
   };
 }
