@@ -366,3 +366,22 @@ ALLOWED_ORIGIN=https://cyberkiwi.app  # Production CORS
 - [EPSS API](https://www.first.org/epss/api)
 - [MITRE ATT&CK](https://attack.mitre.org/)
 - [Prisma ORM](https://www.prisma.io/)
+---
+
+## Database and ingestion worker (Phase 1)
+
+PostgreSQL runs in Docker on host port **5433** (container port 5432), so it does not collide with other local databases.
+
+```bash
+npm run db:up          # start PostgreSQL (Docker Desktop must be running)
+npm run db:deploy      # apply migrations to DATABASE_URL
+npm run db:seed        # load the bundled feed catalog (idempotent)
+npm run worker:once    # run one ingestion cycle
+npm run worker:ingest  # run the worker continuously (WORKER_INTERVAL_MS)
+npm run test:db        # PostgreSQL integration tests (uses cyberkiwi_test)
+npm run db:down        # stop PostgreSQL
+```
+
+Default connection: `postgresql://cyberkiwi:cyberkiwi@localhost:5433/cyberkiwi`. Override with `DATABASE_URL`. Never point the integration tests at a database whose name does not end in `_test`.
+
+Ingestion rules are in [docs/ingestion-contract.md](docs/ingestion-contract.md). All feed fetching goes through `server/netSafety.ts`.
