@@ -105,7 +105,7 @@ cyberkiwi-client/
 ├── src-tauri/              # Tauri Rust backend
 ├── src/
 │   ├── data/
-│   │   ├── cybersecFeeds.ts    # 100+ curated infosec feeds
+│   │   ├── cybersecFeeds.ts    # 56 curated infosec feeds (bundled catalog; load with npm run db:seed)
 │   │   ├── cybersecBlocks.ts   # 10 default dynamic blocks
 │   │   └── globalFeeds.ts      # Extended global feeds
 │   ├── services/

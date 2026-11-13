@@ -69,23 +69,37 @@ Applied per item, in this order. Items that fail are rejected with a reason and 
 - Ingestion writes are idempotent. Re-running the same feed upserts on `(feedId, externalId)` and never duplicates articles.
 - External enrichment (CVE, KEV, EPSS) is out of scope for ingestion and must never block article writes.
 
-## 8. Read API (proposed, not implemented)
+## 8. Read API (implemented, read-only)
 
-Clients will consume persisted data through these endpoints. The client is not changed until they exist.
+Mounted at `/api/v1` by `server/api/readApi.ts`. Clients read persisted data only. No endpoint fetches a URL, and POST, PUT and DELETE are not routed.
 
 | Method and path | Returns |
 |---|---|
-| `GET /api/v1/stories?cursor=&limit=` | Story list, newest first, with article counts and source names |
-| `GET /api/v1/stories/:id` | One story with its articles |
-| `GET /api/v1/articles?feedId=&cursor=` | Article list |
-| `GET /api/v1/feeds/health` | Feed health: last success, last failure, consecutive failures |
-| `GET /api/v1/ingestion/runs?feedId=&status=` | Recent ingestion runs (operators only) |
+| `GET /api/v1/stories?limit=&cursor=` | Stories, newest first, each with its sources, article references (up to 10, with `articlesTruncated`) and counts |
+| `GET /api/v1/stories/:id` | One story with its articles (up to 100) |
+| `GET /api/v1/articles?feedId=&limit=&cursor=` | Articles, newest first, optionally filtered by feed |
+| `GET /api/v1/feeds/health` | Counts and per-feed status: `never_fetched`, `ok`, `failing`; consecutive failures; next attempt time; public error code |
+| `GET /api/v1/ingestion/runs?feedId=&status=&limit=` | Operator only. 404 unless `ADMIN_TOKEN` is set; 401 without the matching bearer token |
 
-Responses use the normalized fields from section 3, with the original source link and publisher name for attribution.
+**Paging:** keyset pagination on `(sortAt desc, id desc)`. Cursors are opaque base64url tokens. `limit` is 1 to 50, default 20. Invalid limits, cursors, ids and statuses return 400.
 
-## 9. Out of scope for this version
+**Public health view:** only the stable error code is returned (for example `HTTP_404`). Raw messages stay internal.
 
-- Story clustering and deduplication across feeds (Phase 1 follow-up).
-- The scheduler and worker process. They must call only the functions above and `safeFetchText`.
-- Authentication for the read API.
+## 9. Stories
+
+Articles about the same URL across feeds form one story. The rule is implemented in `server/repositories/stories.ts` and runs after every successful article write.
+
+- `Story.clusterKey` is the canonical URL of the story's articles, and it is unique.
+- Each article joins at most one story (`StoryArticle.articleId` is unique).
+- The story title and summary follow the newest article. `articleCount`, `firstPublishedAt` and `lastPublishedAt` are recomputed from the current links.
+- Creation is atomic (`INSERT ... ON CONFLICT DO NOTHING`), so concurrent workers cannot create duplicate stories.
+- Semantic clustering of different URLs about the same event is not implemented. It is a later phase.
+
+Ordering keys: `Article.sortAt` and `Story.sortAt` are the publish date, falling back to the first-seen time.
+
+## 10. Out of scope for this version
+
+- Semantic clustering across different URLs (later Phase 1 follow-up).
+- Authentication for end users (Phase 2). The operator token is a temporary guard.
 - Full-text article bodies. Only excerpts are stored.
+- Client changes. The client stays unchanged until this contract is reviewed and stable.
