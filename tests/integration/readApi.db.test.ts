@@ -148,10 +148,10 @@ async function main(): Promise<void> {
     for (const q of ['/stories?limit=0', '/stories?limit=51', '/stories?limit=abc', '/stories?limit=-1']) {
       const r = await get(q);
       assert.equal(r.status, 400, q);
-      assert.equal(r.body.error, 'invalid_limit');
+      assert.equal(r.body.error.code, 'invalid_limit'); assert.equal(r.body.success, false); assert.ok(r.body.error.message);
     }
-    assert.equal((await get('/stories?cursor=garbage')).body.error, 'invalid_cursor');
-    assert.equal((await get('/articles?feedId=nope')).body.error, 'invalid_feed_id');
+    assert.equal((await get('/stories?cursor=garbage')).body.error.code, 'invalid_cursor');
+    assert.equal((await get('/articles?feedId=nope')).body.error.code, 'invalid_feed_id');
     assert.equal((await get('/ingestion/runs', { authorization: `Bearer ${ADMIN}` }, adminBase)).status, 200);
     assert.equal((await get('/ingestion/runs?status=BOGUS', { authorization: `Bearer ${ADMIN}` }, adminBase)).status, 400);
   });
@@ -196,6 +196,32 @@ async function main(): Promise<void> {
     const ok = await get('/ingestion/runs', { authorization: `Bearer ${ADMIN}` }, adminBase);
     assert.equal(ok.status, 200);
     assert.ok(Array.isArray(ok.body.items));
+  });
+
+  await check('contract: hasMore agrees with nextCursor, and the last page has hasMore=false', async () => {
+    const first = await get('/stories?limit=2');
+    assert.equal(first.body.hasMore, true);
+    assert.ok(first.body.nextCursor);
+    const second = await get(`/stories?limit=2&cursor=${encodeURIComponent(first.body.nextCursor)}`);
+    assert.equal(second.body.items.length, 2);
+    const last = await get(`/stories?limit=50&cursor=${encodeURIComponent(second.body.nextCursor)}`);
+    assert.equal(last.body.hasMore, false);
+    assert.equal(last.body.nextCursor, null);
+  });
+
+  await check('contract: error envelope has code and message and never leaks internals', async () => {
+    const r = await get('/stories/not-a-uuid');
+    assert.equal(r.status, 400);
+    assert.deepEqual(Object.keys(r.body).sort(), ['error', 'success']);
+    assert.equal(r.body.error.code, 'invalid_id');
+    assert.ok(!/prisma|stack|\bat /i.test(r.text));
+  });
+
+  await check('auth: the admin token is accepted only in the Authorization header, not the query string', async () => {
+    const q = await get(`/ingestion/runs?token=${ADMIN}`, {}, adminBase);
+    assert.equal(q.status, 401, 'token in query string is ignored');
+    const basic = await get('/ingestion/runs', { authorization: `Basic ${ADMIN}` }, adminBase);
+    assert.equal(basic.status, 401, 'only the Bearer scheme is accepted');
   });
 
   await check('no write surface: POST, PUT and DELETE are not routed', async () => {
