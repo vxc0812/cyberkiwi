@@ -47,6 +47,8 @@ model Feed {
   category             String
   language             String    @default("en")
   active               Boolean   @default(true)
+  /// Why the feed is intentionally inactive (catalog decision). Null for active feeds.
+  disabledReason       String?
   fetchIntervalMinutes Int       @default(15)
 
   etag                 String?

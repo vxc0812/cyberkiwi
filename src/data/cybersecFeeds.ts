@@ -2,7 +2,7 @@ import { RssFeed } from '../types';
 
 export const CYBERSEC_DEFAULT_FEEDS: RssFeed[] = [
   // === VULNERABILITY DATABASES & ADVISORIES ===
-  { id: 'nvd', title: 'NVD - National Vulnerability Database', url: 'https://nvd.nist.gov/feeds/xml/cve/misc/nvd-rss.xml', category: 'vulnerabilities', icon: '🔴', active: true, status: 'ok' },
+  { id: 'nvd', title: 'NVD - National Vulnerability Database', url: 'https://services.nvd.nist.gov/rest/json/cves/2.0', category: 'vulnerabilities', icon: '🔴', active: true, status: 'ok' },
   { id: 'cve_trends', title: 'CVE Trends', url: 'https://cvetrends.com/rss', category: 'vulnerabilities', icon: '📊', active: true, status: 'ok' },
   { id: 'mitre_cve', title: 'MITRE CVE List', url: 'https://cve.mitre.org/cve/rss.xml', category: 'vulnerabilities', icon: '🎯', active: true, status: 'ok' },
   
@@ -52,7 +52,6 @@ export const CYBERSEC_DEFAULT_FEEDS: RssFeed[] = [
   { id: 'grahamcluley', title: 'Graham Cluley', url: 'https://grahamcluley.com/feed/', category: 'news', icon: '🎙️', active: true, status: 'ok' },
   
   // === SPECIALIZED TOPICS ===
-  { id: 'cloudsec', title: 'Cloud Security News', url: 'https://cloudsecuritynews.io/feed/', category: 'cloud', icon: '☁️', active: true, status: 'ok' },
   { id: 'iotsec', title: 'IoT Security', url: 'https://iotsecuritynews.com/feed/', category: 'iot', icon: '📱', active: true, status: 'ok' },
   { id: 'appsec', title: 'Application Security', url: 'https://www.appsecnews.com/feed/', category: 'appsec', icon: '🛠️', active: true, status: 'ok' },
   { id: 'devsecops', title: 'DevSecOps', url: 'https://devsecops.org/feed/', category: 'devsecops', icon: '⚙️', active: true, status: 'ok' },
