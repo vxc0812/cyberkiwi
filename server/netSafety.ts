@@ -1,4 +1,11 @@
+import dns from 'dns';
+import http from 'http';
+import https from 'https';
 import net from 'net';
+import { URL } from 'url';
+
+// Shared outbound-network safety. Every server-side fetch (feeds, validation,
+// article extraction and the Phase 1 ingestion worker) MUST use safeFetchText.
 
 /**
  * True if an IP address (IPv4 or IPv6, including IPv4-mapped IPv6) is private,
@@ -43,4 +50,146 @@ export function isPrivateAddress(ip: string): boolean {
   }
 
   return true;
+}
+
+const MAX_URL_LENGTH = 2048;
+const MAX_REDIRECTS = 5;
+const USER_AGENT = 'CyberKiwi/0.2 (+https://cyberkiwi.app)';
+// Allowed schemes for outbound requests
+const ALLOWED_SCHEMES = ['http:', 'https:'];
+
+/**
+ * DNS lookup hook used for every outbound connection. It resolves the host,
+ * rejects the whole lookup if ANY returned address is private, and returns the
+ * validated address(es) to the socket. Because validation and connection use the
+ * same lookup result, a rebinding DNS server cannot swap in a private IP later.
+ */
+function safeLookup(hostname: string, options: any, callback: any): void {
+  dns.lookup(hostname, { all: true, verbatim: true }, (err, addrs) => {
+    if (err) return callback(err);
+    if (!addrs || addrs.length === 0 || addrs.some((a) => isPrivateAddress(a.address))) {
+      return callback(new Error('Blocked: host resolves to a private or reserved address'));
+    }
+    if (options && options.all) return callback(null, addrs);
+    return callback(null, addrs[0].address, addrs[0].family);
+  });
+}
+
+/** Validate URL against SSRF and format requirements */
+export function validateOutboundUrl(urlString: string): { valid: boolean; error?: string; url?: URL } {
+  if (!urlString || typeof urlString !== 'string') {
+    return { valid: false, error: 'URL is required' };
+  }
+  if (urlString.length > MAX_URL_LENGTH) {
+    return { valid: false, error: `URL exceeds maximum length of ${MAX_URL_LENGTH}` };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(urlString);
+  } catch {
+    return { valid: false, error: 'Invalid URL format' };
+  }
+
+  // Scheme check
+  if (!ALLOWED_SCHEMES.includes(parsed.protocol)) {
+    return { valid: false, error: `Scheme ${parsed.protocol} not allowed` };
+  }
+
+  // Hostname validation (string-level; DNS-level checks happen in safeLookup)
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '');
+  if (!hostname) {
+    return { valid: false, error: 'Missing hostname' };
+  }
+
+  const lowerHost = hostname.toLowerCase();
+  if (lowerHost === 'localhost' || lowerHost.endsWith('.localhost') || lowerHost.endsWith('.local') || lowerHost.endsWith('.internal')) {
+    return { valid: false, error: 'Local hostnames not allowed' };
+  }
+
+  // IP literals are checked directly; names are checked after DNS resolution
+  if (net.isIP(hostname) && isPrivateAddress(hostname)) {
+    return { valid: false, error: 'Private IP addresses not allowed' };
+  }
+
+  return { valid: true, url: parsed };
+}
+
+interface SafeTextResponse { ok: boolean; status: number; text: string; }
+
+interface SafeFetchOptions {
+  headers?: Record<string, string>;
+  maxBytes: number;
+  timeoutMs: number;
+}
+
+/**
+ * Outbound GET with: scheme/host validation, DNS-pinned SSRF lookup, manual
+ * redirect validation (each hop re-checked), a hard byte cap and a timeout.
+ * Returns decoded text. Used for RSS, validation and article extraction.
+ */
+export function safeFetchText(urlString: string, opts: SafeFetchOptions, redirects = 0): Promise<SafeTextResponse> {
+  const validation = validateOutboundUrl(urlString);
+  if (!validation.valid || !validation.url) {
+    return Promise.reject(new Error(validation.error || 'Invalid URL'));
+  }
+  const target = validation.url;
+  const lib = target.protocol === 'https:' ? https : http;
+
+  return new Promise<SafeTextResponse>((resolve, reject) => {
+    const req = lib.request(
+      target,
+      {
+        method: 'GET',
+        headers: { 'User-Agent': USER_AGENT, ...(opts.headers || {}) },
+        lookup: safeLookup as any,
+        timeout: opts.timeoutMs,
+      },
+      (res) => {
+        const status = res.statusCode || 0;
+
+        if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
+          res.resume();
+          if (redirects >= MAX_REDIRECTS) return reject(new Error(`Too many redirects (max ${MAX_REDIRECTS})`));
+          let nextUrl: string;
+          try {
+            nextUrl = new URL(res.headers.location, target).toString();
+          } catch {
+            return reject(new Error('Invalid redirect URL'));
+          }
+          safeFetchText(nextUrl, opts, redirects + 1).then(resolve, reject);
+          return;
+        }
+
+        const declared = Number(res.headers['content-length'] || 0);
+        if (declared > opts.maxBytes) {
+          res.destroy();
+          return reject(new Error('Response exceeds size limit'));
+        }
+
+        const chunks: Buffer[] = [];
+        let total = 0;
+        res.on('data', (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > opts.maxBytes) {
+            res.destroy(new Error('Response exceeds size limit'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('error', reject);
+        res.on('end', () => {
+          resolve({
+            ok: status >= 200 && status < 300,
+            status,
+            text: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+      }
+    );
+
+    req.on('timeout', () => req.destroy(new Error('Request timed out')));
+    req.on('error', reject);
+    req.end();
+  });
 }

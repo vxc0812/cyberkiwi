@@ -8,11 +8,7 @@ import DOMPurify from 'dompurify';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { URL } from 'url';
 import { createHash } from 'crypto';
-import dns from 'dns';
-import http from 'http';
-import https from 'https';
-import net from 'net';
-import { isPrivateAddress } from './server/netSafety';
+import { validateOutboundUrl, safeFetchText } from './server/netSafety';
 
 // ============================================================================
 // CONFIGURATION & CONSTANTS
@@ -22,163 +18,24 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3000;
 const HOST = IS_PRODUCTION ? '127.0.0.1' : '0.0.0.0';
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || (IS_PRODUCTION ? 'https://cyberkiwi.app' : '*');
-const MAX_URL_LENGTH = 2048;
 const MAX_BODY_SIZE = '100kb';
 const RSS_FETCH_TIMEOUT_MS = 8000;
 const ARTICLE_FETCH_TIMEOUT_MS = 12000;
-const MAX_REDIRECTS = 5;
 const MAX_RSS_BYTES = 2 * 1024 * 1024;        // 2 MB per feed document
 const MAX_ARTICLE_BYTES = 3 * 1024 * 1024;    // 3 MB per article page
 const MAX_ITEM_HTML_CHARS = 64 * 1024;        // per-item content cap
 const MAX_ITEMS_PER_FEED = 200;
-const USER_AGENT = 'CyberKiwi/0.2 (+https://cyberkiwi.app)';
 
 // Trusted reverse-proxy hops. 0 (default) means the socket address is used
 // for rate limiting; only set this when exactly that many proxies sit in front.
 const TRUST_PROXY_HOPS = Number(process.env.TRUST_PROXY_HOPS || 0);
 
-// Allowed schemes for outbound requests
-const ALLOWED_SCHEMES = ['http:', 'https:'];
 
-/**
- * DNS lookup hook used for every outbound connection. It resolves the host,
- * rejects the whole lookup if ANY returned address is private, and returns the
- * validated address(es) to the socket. Because validation and connection use the
- * same lookup result, a rebinding DNS server cannot swap in a private IP later.
- */
-function safeLookup(hostname: string, options: any, callback: any): void {
-  dns.lookup(hostname, { all: true, verbatim: true }, (err, addrs) => {
-    if (err) return callback(err);
-    if (!addrs || addrs.length === 0 || addrs.some((a) => isPrivateAddress(a.address))) {
-      return callback(new Error('Blocked: host resolves to a private or reserved address'));
-    }
-    if (options && options.all) return callback(null, addrs);
-    return callback(null, addrs[0].address, addrs[0].family);
-  });
-}
 
 // ============================================================================
 // UTILITY FUNCTIONS
 // ============================================================================
 
-/** Validate URL against SSRF and format requirements */
-function validateOutboundUrl(urlString: string): { valid: boolean; error?: string; url?: URL } {
-  if (!urlString || typeof urlString !== 'string') {
-    return { valid: false, error: 'URL is required' };
-  }
-  if (urlString.length > MAX_URL_LENGTH) {
-    return { valid: false, error: `URL exceeds maximum length of ${MAX_URL_LENGTH}` };
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(urlString);
-  } catch {
-    return { valid: false, error: 'Invalid URL format' };
-  }
-
-  // Scheme check
-  if (!ALLOWED_SCHEMES.includes(parsed.protocol)) {
-    return { valid: false, error: `Scheme ${parsed.protocol} not allowed` };
-  }
-
-  // Hostname validation (string-level; DNS-level checks happen in safeLookup)
-  const hostname = parsed.hostname.replace(/^\[|\]$/g, '');
-  if (!hostname) {
-    return { valid: false, error: 'Missing hostname' };
-  }
-
-  const lowerHost = hostname.toLowerCase();
-  if (lowerHost === 'localhost' || lowerHost.endsWith('.localhost') || lowerHost.endsWith('.local') || lowerHost.endsWith('.internal')) {
-    return { valid: false, error: 'Local hostnames not allowed' };
-  }
-
-  // IP literals are checked directly; names are checked after DNS resolution
-  if (net.isIP(hostname) && isPrivateAddress(hostname)) {
-    return { valid: false, error: 'Private IP addresses not allowed' };
-  }
-
-  return { valid: true, url: parsed };
-}
-
-interface SafeTextResponse { ok: boolean; status: number; text: string; }
-
-interface SafeFetchOptions {
-  headers?: Record<string, string>;
-  maxBytes: number;
-  timeoutMs: number;
-}
-
-/**
- * Outbound GET with: scheme/host validation, DNS-pinned SSRF lookup, manual
- * redirect validation (each hop re-checked), a hard byte cap and a timeout.
- * Returns decoded text. Used for RSS, validation and article extraction.
- */
-function safeFetchText(urlString: string, opts: SafeFetchOptions, redirects = 0): Promise<SafeTextResponse> {
-  const validation = validateOutboundUrl(urlString);
-  if (!validation.valid || !validation.url) {
-    return Promise.reject(new Error(validation.error || 'Invalid URL'));
-  }
-  const target = validation.url;
-  const lib = target.protocol === 'https:' ? https : http;
-
-  return new Promise<SafeTextResponse>((resolve, reject) => {
-    const req = lib.request(
-      target,
-      {
-        method: 'GET',
-        headers: { 'User-Agent': USER_AGENT, ...(opts.headers || {}) },
-        lookup: safeLookup as any,
-        timeout: opts.timeoutMs,
-      },
-      (res) => {
-        const status = res.statusCode || 0;
-
-        if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
-          res.resume();
-          if (redirects >= MAX_REDIRECTS) return reject(new Error(`Too many redirects (max ${MAX_REDIRECTS})`));
-          let nextUrl: string;
-          try {
-            nextUrl = new URL(res.headers.location, target).toString();
-          } catch {
-            return reject(new Error('Invalid redirect URL'));
-          }
-          safeFetchText(nextUrl, opts, redirects + 1).then(resolve, reject);
-          return;
-        }
-
-        const declared = Number(res.headers['content-length'] || 0);
-        if (declared > opts.maxBytes) {
-          res.destroy();
-          return reject(new Error('Response exceeds size limit'));
-        }
-
-        const chunks: Buffer[] = [];
-        let total = 0;
-        res.on('data', (chunk: Buffer) => {
-          total += chunk.length;
-          if (total > opts.maxBytes) {
-            res.destroy(new Error('Response exceeds size limit'));
-            return;
-          }
-          chunks.push(chunk);
-        });
-        res.on('error', reject);
-        res.on('end', () => {
-          resolve({
-            ok: status >= 200 && status < 300,
-            status,
-            text: Buffer.concat(chunks).toString('utf8'),
-          });
-        });
-      }
-    );
-
-    req.on('timeout', () => req.destroy(new Error('Request timed out')));
-    req.on('error', reject);
-    req.end();
-  });
-}
 
 /** Cap for individual feed item HTML/text to protect memory. */
 function capItemHtml(value: string): string {
