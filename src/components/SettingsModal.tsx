@@ -7,7 +7,7 @@ import {
   requestNotificationPermission,
   sendNativeNotification,
 } from '../services/notificationService';
-import { validateGeminiApiKey } from '../services/apiAdapter';
+import { checkServerAiStatus } from '../services/apiAdapter';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -47,7 +47,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [permissionState, setPermissionState] = useState<'granted' | 'denied' | 'prompt' | 'unsupported'>('prompt');
   const [isValidatingGemini, setIsValidatingGemini] = useState<boolean>(false);
   const [geminiValidation, setGeminiValidation] = useState<{ status: 'idle' | 'valid' | 'invalid'; message?: string }>({ status: 'idle' });
-  const [showApiKey, setShowApiKey] = useState<boolean>(false);
   const [autoStart, setAutoStart] = useState<boolean>(settings.launchOnStartup ?? false);
   const [minimizeToTray, setMinimizeToTray] = useState<boolean>(settings.minimizeToTray ?? true);
   const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron);
@@ -110,21 +109,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleValidateGemini = async () => {
-    const keyToTest = (settings.geminiApiKey || '').trim();
-    if (!keyToTest) {
-      const msg = settings.language === 'en' ? 'Please insert your Gemini API Key first.' : 'Insira a chave da API antes de testar.';
-      setGeminiValidation({ status: 'invalid', message: msg });
-      if (onTriggerToast) {
-        onTriggerToast({ title: 'Google Gemini AI', message: msg, type: 'warning' });
-      }
-      return;
-    }
-
     setIsValidatingGemini(true);
     setGeminiValidation({ status: 'idle' });
 
     try {
-      const result = await validateGeminiApiKey(keyToTest);
+      const result = await checkServerAiStatus();
       if (result.valid) {
         setGeminiValidation({ status: 'valid', message: result.message });
         if (onTriggerToast) {
@@ -145,7 +134,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         }
       }
     } catch (err: any) {
-      const errMsg = err.message || t.settings.apiKeyInvalid;
+      const errMsg = err.message || t.settings.aiStatusUnavailable;
       setGeminiValidation({ status: 'invalid', message: errMsg });
       if (onTriggerToast) {
         onTriggerToast({
@@ -740,47 +729,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
                 <div>
-                  <span className="block text-xs font-black uppercase tracking-wider">{t.settings.geminiApiKey}</span>
-                  <span className="text-[10px] text-neutral-400 font-mono">{t.settings.geminiApiKeyDesc}</span>
+                  <span className="block text-xs font-black uppercase tracking-wider">{t.settings.aiServiceStatus}</span>
+                  <span className="text-[10px] text-neutral-400 font-mono">{t.settings.aiServiceStatusDesc}</span>
                 </div>
               </div>
-              <a
-                href="https://aistudio.google.com/app/apikey"
-                target="_blank"
-                rel="noreferrer"
-                className="text-[10px] text-purple-400 hover:text-purple-300 font-bold underline shrink-0 flex items-center gap-1"
-              >
-                {t.settings.getKeyFree}
-              </a>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <input
-                  type={showApiKey ? 'text' : 'password'}
-                  value={settings.geminiApiKey || ''}
-                  onChange={(e) => {
-                    onUpdateSettings({ ...settings, geminiApiKey: e.target.value });
-                    if (geminiValidation.status !== 'idle') {
-                      setGeminiValidation({ status: 'idle' });
-                    }
-                  }}
-                  placeholder={t.settings.geminiApiKeyPlaceholder}
-                  className={`w-full px-3 py-2.5 pr-9 text-xs font-mono rounded-xl border outline-none transition-all ${
-                    settings.theme === 'dark'
-                      ? 'bg-neutral-900 border-neutral-800 text-neutral-200 focus:border-purple-500'
-                      : 'bg-white border-neutral-300 text-neutral-800 focus:border-purple-500'
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowApiKey(!showApiKey)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-300 p-1"
-                  title={showApiKey ? 'Ocultar chave' : 'Mostrar chave'}
-                >
-                  {showApiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                </button>
-              </div>
+              <p className="flex-1 text-[10px] text-neutral-400">
+                {settings.language === 'en'
+                  ? 'AI is managed by the CyberKiwi server. Keys are never stored on this device.'
+                  : 'A IA é gerenciada pelo servidor CyberKiwi. Chaves nunca ficam armazenadas neste dispositivo.'}
+              </p>
 
               <button
                 type="button"
@@ -793,7 +753,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 ) : (
                   <CheckCircle2 className="w-3.5 h-3.5" />
                 )}
-                <span>{isValidatingGemini ? t.settings.validatingApiKey : t.settings.testApiKey}</span>
+                <span>{isValidatingGemini ? t.settings.checkingAiStatus : t.settings.checkAiStatus}</span>
               </button>
             </div>
 
@@ -801,14 +761,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {geminiValidation.status === 'valid' && (
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-medium">
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-                <span>{geminiValidation.message || t.settings.apiKeyValid}</span>
+                <span>{geminiValidation.message || t.settings.aiStatusAvailable}</span>
               </div>
             )}
 
             {geminiValidation.status === 'invalid' && (
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-medium">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-red-400" />
-                <span>{geminiValidation.message || t.settings.apiKeyInvalid}</span>
+                <span>{geminiValidation.message || t.settings.aiStatusUnavailable}</span>
               </div>
             )}
           </div>
@@ -846,7 +806,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Info className="w-4 h-4 text-orange-500" />
-                <span className="font-extrabold text-xs uppercase tracking-wider">RADAR RSS</span>
+                <span className="font-extrabold text-xs uppercase tracking-wider">CYBERKIWI</span>
               </div>
               <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30">
                 v0.2.0

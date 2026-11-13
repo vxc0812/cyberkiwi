@@ -1,5 +1,42 @@
 export type Sentiment = 'positive' | 'negative' | 'neutral';
 
+export type FeedCategory = 
+  // Cybersec categories (new)
+  | 'vulnerabilities' 
+  | 'vendor-advisories'
+  | 'threat-intel'
+  | 'exploits'
+  | 'malware'
+  | 'news'
+  | 'cloud'
+  | 'iot'
+  | 'appsec'
+  | 'devsecops'
+  | 'privacy'
+  | 'crypto'
+  | 'cert'
+  | 'bugbounty'
+  | 'podcasts'
+  // Legacy categories (for backward compatibility with globalFeeds, OPML)
+  | 'tech'
+  | 'brazil'
+  | 'world'
+  | 'finance'
+  | 'sports'
+  | 'entertainment'
+  | 'ai'
+  | 'custom';
+
+export interface CveData {
+  cveIds: string[];
+  maxCVSS: number;
+  severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'NONE';
+  isKnownExploited: boolean;
+  maxEPSS: number;
+  cwes: string[];
+  affectedProducts: string[];
+}
+
 export interface NewsItem {
   id: string;
   title: string;
@@ -18,18 +55,22 @@ export interface NewsItem {
   isBookmarked?: boolean;
   isBreaking?: boolean;
   tags?: string[];
+  cveData?: CveData;
+  mitreTechniques?: string[];
 }
 
 export interface RssFeed {
   id: string;
   title: string;
   url: string;
-  category: 'tech' | 'brazil' | 'world' | 'finance' | 'sports' | 'entertainment' | 'ai' | 'custom';
+  category: FeedCategory;
   icon?: string;
   active: boolean;
   status: 'ok' | 'error' | 'loading';
   lastUpdated?: number;
   errorMsg?: string;
+  severityFilter?: ('critical' | 'high' | 'medium' | 'low')[];
+  tags?: string[];
 }
 
 export type BlockLayout = 'hero' | 'grid' | 'compact' | 'list' | 'media-wall' | 'ticker';
@@ -49,7 +90,7 @@ export interface DynamicBlock {
   accentColor?: string;
 }
 
-export type AccentColor = 'orange' | 'emerald' | 'cyan' | 'purple' | 'red' | 'amber' | 'blue' | 'pink';
+export type AccentColor = 'orange' | 'emerald' | 'cyan' | 'purple' | 'red' | 'amber' | 'blue' | 'pink' | 'violet' | 'kev-red' | 'epss-purple';
 
 export interface ClusterSource {
   sourceName: string;
@@ -109,7 +150,6 @@ export interface AppSettings {
   browserNotifications: boolean;
   breakingKeywords: string[];
   layoutCols: number; // 1, 2, 3
-  geminiApiKey?: string;
   defaultReaderMode?: ReaderViewMode;
   deduplication?: DeduplicationSettings;
   minimizeToTray?: boolean;

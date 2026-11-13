@@ -105,7 +105,7 @@ async function parseRssClientSide(url: string): Promise<NewsItem[]> {
         url,
         headers: {
           'Accept': 'application/rss+xml, application/xml, text/xml, */*',
-          'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 RadarRSS/0.0.7',
+          'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 CyberKiwi/0.2.0',
         },
         connectTimeout: 10000,
         readTimeout: 15000,
@@ -245,137 +245,18 @@ export async function validateRssFeed(url: string): Promise<{ success: boolean; 
   return await res.json();
 }
 
-function getGeminiApiKey(): string | null {
+// AI availability (server-side key only). The API key never reaches the client.
+export async function checkServerAiStatus(): Promise<{ valid: boolean; message: string }> {
   try {
-    const raw = localStorage.getItem('radar_rss_settings_v1');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed.geminiApiKey && typeof parsed.geminiApiKey === 'string' && parsed.geminiApiKey.trim()) {
-        return parsed.geminiApiKey.trim();
-      }
+    const res = await fetch(`${getApiBaseUrl()}/api/gemini/status`);
+    const data = await res.json();
+    if (data?.configured) {
+      return { valid: true, message: 'IA disponível: chave configurada no servidor CyberKiwi.' };
     }
-  } catch {}
-  return null;
-}
-
-async function geminiRequest(endpoint: string, method: 'GET' | 'POST', body?: any, apiKeyOverride?: string): Promise<any> {
-  const apiKey = apiKeyOverride || getGeminiApiKey();
-  if (!apiKey) {
-    throw new Error('Chave de API do Gemini não configurada.');
+    return { valid: false, message: 'IA indisponível: o servidor CyberKiwi não tem chave Gemini configurada.' };
+  } catch {
+    return { valid: false, message: 'Não foi possível contatar o servidor CyberKiwi.' };
   }
-
-  const separator = endpoint.includes('?') ? '&' : '?';
-  const url = `https://generativelanguage.googleapis.com/v1beta/${endpoint}${separator}key=${encodeURIComponent(apiKey)}`;
-
-  if (isNativePlatform()) {
-    try {
-      const res = await CapacitorHttp.request({
-        url,
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        data: body,
-        connectTimeout: 15000,
-        readTimeout: 20000,
-      });
-
-      let parsedData = res.data;
-      if (typeof parsedData === 'string') {
-        try {
-          parsedData = JSON.parse(parsedData);
-        } catch {}
-      }
-
-      if (res.status < 200 || res.status >= 300) {
-        const errorMsg = parsedData?.error?.message || `Erro HTTP ${res.status} na API Gemini`;
-        throw new Error(errorMsg);
-      }
-
-      return parsedData;
-    } catch (nativeErr: any) {
-      throw new Error(nativeErr.message || 'Falha na requisição nativa ao Gemini.');
-    }
-  }
-
-  const response = await fetch(url, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data?.error?.message || `Erro HTTP ${response.status} na API Gemini`);
-  }
-
-  return data;
-}
-
-export async function validateGeminiApiKey(apiKey: string): Promise<{ valid: boolean; message: string }> {
-  const cleanKey = apiKey.trim();
-  if (!cleanKey) {
-    return { valid: false, message: 'Por favor, insira a chave da API.' };
-  }
-
-  try {
-    const data = await geminiRequest('models', 'GET', undefined, cleanKey);
-    if (data && Array.isArray(data.models)) {
-      return {
-        valid: true,
-        message: 'Chave Gemini validada com sucesso! Resumos e traduções ativados.',
-      };
-    }
-    return { valid: true, message: 'Chave Gemini conectada com sucesso!' };
-  } catch (err: any) {
-    const rawMsg = err.message || '';
-    if (rawMsg.includes('API_KEY_INVALID') || rawMsg.includes('not valid')) {
-      return { valid: false, message: 'Chave de API inválida. Verifique sua chave no Google AI Studio.' };
-    }
-    if (rawMsg.includes('QUOTA_EXCEEDED') || rawMsg.includes('exhausted')) {
-      return { valid: false, message: 'Limite de cota gratuito da Google API excedido.' };
-    }
-    if (rawMsg.includes('PERMISSION_DENIED')) {
-      return { valid: false, message: 'Permissão negada para esta chave no Google Cloud.' };
-    }
-    return { valid: false, message: rawMsg || 'Falha ao validar chave com o Google.' };
-  }
-}
-
-async function generateContentWithGeminiDirect(prompt: string, apiKey: string): Promise<string> {
-  const candidateModels = ['gemini-2.0-flash', 'gemini-1.5-flash'];
-  let lastError: any = null;
-
-  for (const model of candidateModels) {
-    try {
-      const data = await geminiRequest(
-        `models/${model}:generateContent`,
-        'POST',
-        {
-          contents: [{ parts: [{ text: prompt }] }],
-        },
-        apiKey
-      );
-
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        return text;
-      }
-    } catch (err: any) {
-      lastError = err;
-      const msg = (err.message || '').toLowerCase();
-      if (msg.includes('not found') || msg.includes('404')) {
-        continue;
-      }
-      throw err;
-    }
-  }
-
-  throw lastError || new Error('Nenhuma resposta recebida do Gemini.');
 }
 
 // 3. AI Summarize Block
@@ -384,22 +265,6 @@ export async function summarizeBlockWithAi(
   topic?: string,
   isMultiSourceStory?: boolean
 ): Promise<{ success: boolean; summary?: string; error?: string }> {
-  const apiKey = getGeminiApiKey();
-
-  if (apiKey) {
-    try {
-      const headlines = items.map(i => `- [${i.sourceName}] ${i.title}${i.contentSnippet ? ': ' + i.contentSnippet : ''}`).join('\n');
-      const prompt = isMultiSourceStory
-        ? `Você é o analista editorial sênior do Radar RSS. Esta é uma história relevante coberta por múltiplas fontes informativas:\nTópico: ${topic || 'Geral'}\nNotícias e perspectivas das fontes:\n${headlines}\n\nGere um briefing executivo consolidado em 3 a 5 tópicos em bullet points com emojis que integre os fatos cruciais de todas as fontes acima sem repetições nem contradições.`
-        : `Você é o analista editorial inteligente do Radar RSS. Sintetize as notícias abaixo em 3 a 4 tópicos analíticos e objetivos, destacando tendências e impactos. Use emojis nos tópicos.\nTópico: ${topic || 'Geral'}\nNotícias:\n${headlines}`;
-      const summary = await generateContentWithGeminiDirect(prompt, apiKey);
-      return { success: true, summary };
-    } catch (err: any) {
-      console.warn('[Gemini Direct Summary Error]:', err);
-      return { success: false, error: err.message || 'Erro ao conectar à API Gemini.' };
-    }
-  }
-
   if (isNativePlatform()) {
     // Client-side smart digest fallback for mobile when no API key is provided
     const digest = [
@@ -425,24 +290,6 @@ export async function summarizeBlockWithAi(
 
 // 4. AI Curate Block
 export async function curateBlockWithAi(userPrompt: string): Promise<{ success: boolean; blockConfig?: any; error?: string }> {
-  const apiKey = getGeminiApiKey();
-
-  if (apiKey) {
-    try {
-      const prompt = `Analise a solicitação do usuário para criar um bloco dinâmico no Radar RSS: "${userPrompt}".\nRetorne APENAS um objeto JSON válido (sem tags markdown nem explicações) no formato: {"title": "string", "categoryFilter": "tech"|"brazil"|"world"|"finance"|"sports"|"entertainment"|"ai"|"all", "filterKeyword": "string ou undefined", "layout": "hero"|"grid"|"compact"|"list"|"media-wall"|"ticker", "itemCount": 6}`;
-      const rawResponse = await generateContentWithGeminiDirect(prompt, apiKey);
-      const jsonMatch = rawResponse.match(/\{[\s\S]*\}/);
-      const jsonStr = jsonMatch ? jsonMatch[0] : rawResponse.replace(/```json/gi, '').replace(/```/g, '').trim();
-      const blockConfig = JSON.parse(jsonStr);
-      return { success: true, blockConfig };
-    } catch (err: any) {
-      console.warn('[Gemini Direct Curate Error]:', err);
-      if (isNativePlatform()) {
-        // Fallback to client heuristic
-      }
-    }
-  }
-
   if (isNativePlatform()) {
     const lower = userPrompt.toLowerCase();
     let categoryFilter = 'all';
@@ -480,18 +327,6 @@ export async function curateBlockWithAi(userPrompt: string): Promise<{ success: 
 
 // 5. AI Translate Text
 export async function translateWithAi(title: string, content: string): Promise<{ success: boolean; translation?: string; error?: string }> {
-  const apiKey = getGeminiApiKey();
-
-  if (apiKey) {
-    try {
-      const prompt = `Traduza o seguinte título e artigo para o Português com clareza e fluidez jornalística:\n\nTítulo: ${title}\nConteúdo: ${content}`;
-      const translation = await generateContentWithGeminiDirect(prompt, apiKey);
-      return { success: true, translation };
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Erro ao traduzir com a API Gemini.' };
-    }
-  }
-
   if (isNativePlatform()) {
     return {
       success: false,
