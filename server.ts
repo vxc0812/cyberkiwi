@@ -8,6 +8,8 @@ import DOMPurify from 'dompurify';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { URL } from 'url';
 import { createHash } from 'crypto';
+import { createReadApi } from './server/api/readApi';
+import { getPrisma } from './server/db/client';
 import { validateOutboundUrl, safeFetchText } from './server/netSafety';
 
 // ============================================================================
@@ -622,6 +624,9 @@ app.post('/api/gemini/translate', async (req: Request, res: ExpressResponse) => 
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
+// Read-only persisted-content API (Phase 1). Clients never trigger fetches through it.
+app.use('/api/v1', createReadApi(getPrisma(), { adminToken: process.env.ADMIN_TOKEN || undefined }));
 
 // JSON error handler: no stack traces or HTML to clients (e.g. oversize bodies).
 app.use((err: any, _req: Request, res: ExpressResponse, _next: NextFunction) => {
