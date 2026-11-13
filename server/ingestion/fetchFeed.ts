@@ -8,9 +8,10 @@
 import Parser from 'rss-parser';
 import { safeFetchText } from '../netSafety';
 import type { RawFeedItem } from './contract';
+import { feedPolicyFor, feedTooLargeMessage } from './catalogPolicy';
 
 export const FEED_FETCH_TIMEOUT_MS = 8000;
-export const FEED_MAX_BYTES = 2 * 1024 * 1024;
+export { DEFAULT_FEED_MAX_BYTES as FEED_MAX_BYTES } from './catalogPolicy';
 
 export type FeedFetchResult =
   | { kind: 'not_modified'; httpStatus: 304 }
@@ -29,11 +30,21 @@ export async function fetchFeedXml(url: string, conditional: ConditionalHeaders 
   if (conditional.etag) headers['If-None-Match'] = conditional.etag;
   if (conditional.lastModified) headers['If-Modified-Since'] = conditional.lastModified;
 
-  const response = await safeFetchText(url, {
-    headers,
-    maxBytes: FEED_MAX_BYTES,
-    timeoutMs: FEED_FETCH_TIMEOUT_MS,
-  });
+  // The size limit comes only from the trusted catalog policy, never from the request.
+  const policy = feedPolicyFor(url);
+  let response;
+  try {
+    response = await safeFetchText(url, {
+      headers,
+      maxBytes: policy.maxBytes,
+      timeoutMs: FEED_FETCH_TIMEOUT_MS,
+    });
+  } catch (err) {
+    if (/size limit/i.test((err as Error).message)) {
+      throw Object.assign(new Error(feedTooLargeMessage(policy)), { errorCode: 'TOO_LARGE' });
+    }
+    throw err;
+  }
 
   if (response.status === 304) return { kind: 'not_modified', httpStatus: 304 };
   if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { httpStatus: response.status });
