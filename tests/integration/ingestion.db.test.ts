@@ -9,6 +9,7 @@ import { createPrisma, databaseUrl } from '../../server/db/client';
 import { ingestFeed, isFeedDue, runIngestionCycle, type WorkerDeps } from '../../server/ingestion/worker';
 import type { FeedFetchResult } from '../../server/ingestion/fetchFeed';
 import { listActiveFeeds, upsertFeed, upsertSource } from '../../server/repositories/ingestion';
+import { linkUnassignedArticles } from '../../server/repositories/stories';
 
 const url = databaseUrl();
 const dbName = new URL(url).pathname.replace(/^\//, '');
@@ -52,12 +53,12 @@ async function activeFeed(feedId: string) {
   return f;
 }
 
-function rss(items: Array<{ guid?: string; link?: string; title?: string }>): string {
+function rss(items: Array<{ guid?: string; link?: string; title?: string; pub?: string }>): string {
   const body = items
     .map(
       (i) =>
         `<item>${i.guid ? `<guid>${i.guid}</guid>` : ''}${i.link !== undefined ? `<link>${i.link}</link>` : ''}` +
-        `${i.title !== undefined ? `<title>${i.title}</title>` : ''}<pubDate>Thu, 12 Nov 2026 08:00:00 GMT</pubDate></item>`
+        `${i.title !== undefined ? `<title>${i.title}</title>` : ''}<pubDate>${i.pub ?? 'Thu, 12 Nov 2026 08:00:00 GMT'}</pubDate></item>`
     )
     .join('');
   return `<?xml version="1.0"?><rss version="2.0"><channel><title>Fixture</title>${body}</channel></rss>`;
@@ -227,6 +228,43 @@ async function main(): Promise<void> {
     assert.equal(summary.results.length, 5);
     assert.equal(summary.succeeded, 5);
     assert.equal(await db.article.count(), 5);
+  });
+
+  await check('stories: the same canonical URL from two feeds forms one story with both sources', async () => {
+    await resetDatabase();
+    const a = await createFeed('st-a', 'https://st-a.test/rss');
+    const b = await createFeed('st-b', 'https://st-b.test/rss');
+    const fetch = fakeFetcher({
+      'https://st-a.test/rss': rss([{ guid: 'a1', link: 'https://news.test/big-breach?utm_source=rss', title: 'Breach (A)', pub: 'Thu, 12 Nov 2026 08:00:00 GMT' }]),
+      'https://st-b.test/rss': rss([{ guid: 'b1', link: 'https://news.test/big-breach', title: 'Breach (B)', pub: 'Thu, 12 Nov 2026 09:00:00 GMT' }]),
+    });
+    await ingestFeed(depsWith(fetch, () => NOW), await activeFeed(a));
+    await ingestFeed(depsWith(fetch, () => new Date(NOW.getTime() + 60_000)), await activeFeed(b));
+
+    const stories = await db.story.findMany({ include: { articles: { include: { article: true } } } });
+    assert.equal(stories.length, 1);
+    assert.equal(stories[0].clusterKey, 'https://news.test/big-breach');
+    assert.equal(stories[0].articleCount, 2);
+    const feedIds = new Set(stories[0].articles.map((l) => l.article.feedId));
+    assert.deepEqual([...feedIds].sort(), [a, b].sort());
+    assert.equal(stories[0].title, 'Breach (B)', 'title follows the most recent article');
+  });
+
+  await check('stories: re-linking is a no-op and summary fields reflect the newest article', async () => {
+    await resetDatabase();
+    const feedId = await createFeed('st-c', 'https://st-c.test/rss');
+    const early = rss([{ guid: 'c1', link: 'https://news.test/c', title: 'First' }]);
+    await ingestFeed(depsWith(fakeFetcher({ 'https://st-c.test/rss': early }), () => NOW), await activeFeed(feedId));
+    const again = await linkUnassignedArticles(db);
+    assert.equal(again.linkedArticles, 0, 'nothing left to link');
+    const sameOnce = await db.story.count();
+    await linkUnassignedArticles(db);
+    assert.equal(await db.story.count(), sameOnce);
+
+    const story = await db.story.findFirstOrThrow({ where: { clusterKey: 'https://news.test/c' } });
+    assert.equal(story.articleCount, 1);
+    assert.equal(story.title, 'First');
+    assert.ok(story.firstPublishedAt && story.lastPublishedAt, 'published bounds set from the article date');
   });
 
   await db.$disconnect();
