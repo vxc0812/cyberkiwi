@@ -30,7 +30,10 @@
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "worker:ingest": "tsx server/ingestion/run-worker.ts",
+    "worker:once": "tsx server/ingestion/run-worker.ts --once",
+    "db:seed": "tsx server/ingestion/seed.ts"
   },
   "build": {
     "appId": "com.cyberkiwi.client",

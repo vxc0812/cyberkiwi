@@ -24,13 +24,16 @@ export function isPrivateAddress(ip: string): boolean {
   }
 
   if (net.isIPv4(addr)) {
-    const [a, b] = addr.split('.').map(Number);
+    const [a, b, c] = addr.split('.').map(Number);
     return (
       a === 0 || a === 10 || a === 127 ||
       (a === 100 && b >= 64 && b <= 127) ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 0) ||
+      (a === 192 && b === 0 && c === 0) ||           // 192.0.0.0/24 IETF protocol assignments
+      (a === 192 && b === 0 && c === 2) ||           // 192.0.2.0/24 documentation (TEST-NET-1)
+      (a === 198 && b === 51 && c === 100) ||        // 198.51.100.0/24 documentation (TEST-NET-2)
+      (a === 203 && b === 0 && c === 113) ||         // 203.0.113.0/24 documentation (TEST-NET-3)
       (a === 192 && b === 168) ||
       (a === 198 && (b === 18 || b === 19)) ||
       a >= 224
@@ -115,7 +118,7 @@ export function validateOutboundUrl(urlString: string): { valid: boolean; error?
   return { valid: true, url: parsed };
 }
 
-interface SafeTextResponse { ok: boolean; status: number; text: string; }
+export interface SafeTextResponse { ok: boolean; status: number; text: string; etag?: string; lastModified?: string; }
 
 interface SafeFetchOptions {
   headers?: Record<string, string>;
@@ -182,7 +185,9 @@ export function safeFetchText(urlString: string, opts: SafeFetchOptions, redirec
           resolve({
             ok: status >= 200 && status < 300,
             status,
-            text: Buffer.concat(chunks).toString('utf8'),
+            text: Buffer.concat(chunks).toString("utf8"),
+            etag: typeof res.headers.etag === "string" ? res.headers.etag : undefined,
+            lastModified: typeof res.headers["last-modified"] === "string" ? res.headers["last-modified"] : undefined,
           });
         });
       }

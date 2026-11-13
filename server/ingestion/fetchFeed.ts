@@ -14,7 +14,7 @@ export const FEED_MAX_BYTES = 2 * 1024 * 1024;
 
 export type FeedFetchResult =
   | { kind: 'not_modified'; httpStatus: 304 }
-  | { kind: 'ok'; httpStatus: number; body: string };
+  | { kind: 'ok'; httpStatus: number; body: string; etag: string | null; lastModified: string | null };
 
 export interface ConditionalHeaders {
   etag?: string | null;
@@ -37,7 +37,13 @@ export async function fetchFeedXml(url: string, conditional: ConditionalHeaders 
 
   if (response.status === 304) return { kind: 'not_modified', httpStatus: 304 };
   if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { httpStatus: response.status });
-  return { kind: 'ok', httpStatus: response.status, body: response.text };
+  return {
+    kind: 'ok',
+    httpStatus: response.status,
+    body: response.text,
+    etag: response.etag ?? null,
+    lastModified: response.lastModified ?? null,
+  };
 }
 
 const parser = new Parser({
