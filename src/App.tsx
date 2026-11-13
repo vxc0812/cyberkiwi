@@ -12,7 +12,7 @@ import { ToastNotificationContainer } from './components/ToastNotificationContai
 import { CYBERSEC_DEFAULT_FEEDS } from './data/cybersecFeeds';
 import { CYBERSEC_DEFAULT_BLOCKS } from './data/cybersecBlocks';
 import { DynamicBlock, NewsItem, NewsStory, RssFeed, AppSettings, BlockLayout, ToastItem } from './types';
-import { CyberkiwiApiError, createCyberkiwiApiClient, configuredApiBaseUrl, describeApiError, type CyberkiwiApiClient } from './services/cyberkiwiApi';
+import { CyberkiwiApiError, createCyberkiwiApiClient, configuredApiBaseUrl, describeApiError, storyQueryForBlock, type CyberkiwiApiClient } from './services/cyberkiwiApi';
 import { storyToNewsStory, groupItemsByStory, mergeArticles } from './services/storyMapper';
 
 /** Stories requested per page from the CyberKiwi server (the server caps this at 50). */
@@ -141,6 +141,8 @@ export default function App() {
   const [storiesCursor, setStoriesCursor] = useState<string | null>(null);
   const [storiesHasMore, setStoriesHasMore] = useState<boolean>(false);
   const [apiStatus, setApiStatus] = useState<{ state: 'idle' | 'loading' | 'ok' | 'error'; code?: string }>({ state: 'idle' });
+  const [blockStories, setBlockStories] = useState<Record<string, NewsStory[]>>({});
+  const blockRequestGenRef = useRef<number>(0);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -370,6 +372,37 @@ export default function App() {
     });
   }, [playAudioChime, checkIsBreaking, triggerNativeNotification]);
 
+  // --- Per-block server queries: each dashboard block asks for the stories it needs ---
+  const loadBlockStories = useCallback(async () => {
+    if (!apiClient) return;
+    const generation = ++blockRequestGenRef.current;
+    const failures: string[] = [];
+    const results = await Promise.all(
+      blocks.map(async (block) => {
+        try {
+          const page = await apiClient.listStories(storyQueryForBlock(block));
+          return { id: block.id, stories: page.items.filter((s) => s.articles.length > 0).map(storyToNewsStory) };
+        } catch (err) {
+          failures.push(err instanceof CyberkiwiApiError ? err.code : 'unknown');
+          return null; // keep this block's last good results
+        }
+      })
+    );
+    // A newer request has started: drop this one so the latest results win.
+    if (generation !== blockRequestGenRef.current) return;
+
+    const liveIds = new Set(blocks.map((b) => b.id));
+    setBlockStories((prev) => {
+      const next: Record<string, NewsStory[]> = {};
+      for (const id of Object.keys(prev)) if (liveIds.has(id)) next[id] = prev[id];
+      for (const r of results) if (r) next[r.id] = r.stories;
+      return next;
+    });
+    if (failures.length > 0) {
+      addToast({ title: 'CyberKiwi', message: describeApiError(failures[0]), type: 'warning' });
+    }
+  }, [apiClient, blocks, addToast]);
+
   // --- CyberKiwi server stories (when VITE_CYBERKIWI_API_BASE_URL is configured) ---
   const fetchStoriesFromServer = useCallback(async () => {
     if (!apiClient) return;
@@ -384,6 +417,7 @@ export default function App() {
       applyIncomingItems(stories.flatMap((s) => s.articles));
       setLastUpdated(new Date());
       setApiStatus({ state: 'ok' });
+      void loadBlockStories();
     } catch (err) {
       // Keep the cached articles already on screen: this is the stale-cache path.
       const code = err instanceof CyberkiwiApiError ? err.code : 'unknown';
@@ -550,6 +584,11 @@ export default function App() {
   useEffect(() => {
     fetchAllFeeds();
   }, [fetchAllFeeds]);
+
+  // Blocks changed (added, removed, or edited): re-query the server for each block
+  useEffect(() => {
+    void loadBlockStories();
+  }, [loadBlockStories]);
 
   // Electron IPC Integration (Bandeja / Atalhos Nativos / Notificações)
   useEffect(() => {
@@ -759,6 +798,17 @@ export default function App() {
 
   // Filter items per Dynamic Block
   const getBlockNewsItems = useCallback((block: DynamicBlock): NewsItem[] => {
+    // Server mode: the block shows the stories its own query returned. Archive and search still apply.
+    if (apiClient && serverStories !== null) {
+      const stories = blockStories[block.id] ?? [];
+      const q = debouncedSearchQuery.trim().toLowerCase();
+      const articles = stories
+        .flatMap((s) => s.articles)
+        .filter((it) => (showArchiveOnly ? archivedArticleIds.has(it.id) : !archivedArticleIds.has(it.id)))
+        .filter((it) => !q || it.title.toLowerCase().includes(q) || it.sourceName.toLowerCase().includes(q));
+      return groupItemsByStory(articles, stories);
+    }
+
     let list = allNewsItems;
 
     // Archive / Active filter:
@@ -819,7 +869,7 @@ export default function App() {
     // Otherwise (no server, or before the first successful load) cluster on the client as before.
     if (serverStories) return groupItemsByStory(list, serverStories);
     return clusterNewsItems(list, settings.deduplication);
-  }, [allNewsItems, feeds, debouncedSearchQuery, showArchiveOnly, archivedArticleIds, settings.deduplication, serverStories]);
+  }, [allNewsItems, feeds, debouncedSearchQuery, showArchiveOnly, archivedArticleIds, settings.deduplication, serverStories, apiClient, blockStories]);
 
   // Generate AI Summary for Block
   const handleGenerateAISummaryForBlock = async (block: DynamicBlock) => {
@@ -1377,7 +1427,7 @@ export default function App() {
             LIVE
           </span>
           <div className="overflow-hidden whitespace-nowrap text-ellipsis flex-1">
-            <span className={`${getAccent(settings.accentColor).text} font-bold`}>[CYBERKIWI ENGINE v0.2.0]</span> Syncing {feeds.filter(f => f.active).length} active feeds... <span className="text-emerald-400">Online</span> • {allNewsItems.length} articles loaded • Engine: <span className={`${settings.theme === 'dark' ? 'text-white' : 'text-neutral-900'} font-bold`}>Bento Real-time Matrix</span>
+            <span className={`${getAccent(settings.accentColor).text} font-bold`}>[CYBERKIWI ENGINE v0.2.0]</span> {apiClient && serverStories ? <>Server stories ({serverStories.length} loaded)</> : <>Syncing {feeds.filter(f => f.active).length} active feeds...</>} <span className="text-emerald-400">Online</span> • {allNewsItems.length} articles loaded • Engine: <span className={`${settings.theme === 'dark' ? 'text-white' : 'text-neutral-900'} font-bold`}>Bento Real-time Matrix</span>
           </div>
         </footer>
 
