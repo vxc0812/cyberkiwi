@@ -58,6 +58,12 @@ export interface ApiClientOptions {
 export interface ListStoriesOptions {
   limit?: number;
   cursor?: string | null;
+  /** Feed category slug, for example "exploits". Omit for all categories. */
+  category?: string | null;
+  /** Feed UUID. Omit for all feeds. */
+  feedId?: string | null;
+  /** Keyword terms separated by "|" (OR), matched as plain text on the server. */
+  keyword?: string | null;
 }
 
 export interface CyberkiwiApiClient {
@@ -115,6 +121,9 @@ export function createCyberkiwiApiClient(options: ApiClientOptions): CyberkiwiAp
       const params = new URLSearchParams();
       if (opts.limit !== undefined) params.set('limit', String(opts.limit));
       if (opts.cursor) params.set('cursor', opts.cursor);
+      if (opts.category) params.set('category', opts.category);
+      if (opts.feedId) params.set('feedId', opts.feedId);
+      if (opts.keyword) params.set('keyword', opts.keyword);
       const qs = params.toString();
       return request<StoriesPage>(`/api/v1/stories${qs ? `?${qs}` : ''}`, (b) => b?.success === true && Array.isArray(b.items) && 'nextCursor' in b && typeof b.hasMore === 'boolean');
     },
@@ -155,4 +164,17 @@ export function describeApiError(code: string): string {
     default:
       return 'CyberKiwi request failed. Showing saved stories.';
   }
+}
+
+/** Server query for one dashboard block. 'all' and empty values mean no filter. */
+export function storyQueryForBlock(block: {
+  categoryFilter?: string;
+  filterKeyword?: string;
+  itemCount?: number;
+}): ListStoriesOptions {
+  const category = block.categoryFilter && block.categoryFilter !== 'all' ? block.categoryFilter : null;
+  const keyword = block.filterKeyword && block.filterKeyword.trim() ? block.filterKeyword.trim() : null;
+  const wanted = Number.isFinite(block.itemCount) ? Math.floor(block.itemCount as number) : 10;
+  const limit = Math.min(50, Math.max(1, wanted));
+  return { category, keyword, limit };
 }

@@ -5,7 +5,7 @@ import {
   parseApiBaseUrl,
 } from '../src/services/cyberkiwiApi';
 import { groupItemsByStory, storyToNewsStory, articleToNewsItem, mergeArticles } from '../src/services/storyMapper';
-import { configuredApiBaseUrl, describeApiError } from '../src/services/cyberkiwiApi';
+import { configuredApiBaseUrl, describeApiError, storyQueryForBlock } from '../src/services/cyberkiwiApi';
 import type { ArticleRef, StoriesPage, StoryItem } from '../server/api/types';
 
 let failures = 0;
@@ -42,6 +42,7 @@ function story(id: string, articles: ArticleRef[], articleCount = articles.lengt
     title: articles[0].title,
     summary: null,
     articleCount,
+    matchedArticleCount: articleCount,
     firstPublishedAt: articles[articles.length - 1].publishedAt,
     lastPublishedAt: articles[0].publishedAt,
     sources: [],
@@ -192,6 +193,25 @@ async function main() {
     assert.equal(mergeArticles([a], [a]).length, 1, 'a repeated id is not added twice');
   });
 
+  await check('block queries: all means no category; keywords pass through; item count is clamped to 1..50', () => {
+    assert.deepEqual(storyQueryForBlock({ categoryFilter: 'all', itemCount: 5 }), { category: null, keyword: null, limit: 5 });
+    const q = storyQueryForBlock({ categoryFilter: 'vulnerabilities', filterKeyword: ' critical|zero-day ', itemCount: 500 });
+    assert.equal(q.category, 'vulnerabilities');
+    assert.equal(q.keyword, 'critical|zero-day');
+    assert.equal(q.limit, 50);
+    assert.equal(storyQueryForBlock({ itemCount: 0 }).limit, 1);
+  });
+  await check('client errors: an expired cursor, a 401 and a bare 403 each map to a distinct code', async () => {
+    const expired = createCyberkiwiApiClient({ baseUrl: '', fetchImpl: async () => json(400, { success: false, error: { code: 'invalid_cursor', message: 'x' } }) });
+    await assert.rejects(expired.listStories({ cursor: 'old' }), (e: any) => e.code === 'invalid_cursor' && e.status === 400);
+    const unauth = createCyberkiwiApiClient({ baseUrl: '', fetchImpl: async () => json(401, { success: false, error: { code: 'unauthorized', message: 'x' } }) });
+    await assert.rejects(unauth.getFeedHealth(), (e: any) => e.code === 'unauthorized' && e.status === 401);
+    const forbidden = createCyberkiwiApiClient({ baseUrl: '', fetchImpl: async () => new Response('', { status: 403 }) });
+    await assert.rejects(forbidden.listStories(), (e: any) => e.code === 'http_error' && e.status === 403);
+  });
+  await check('zero stories: an empty page maps to an empty block without errors', () => {
+    assert.deepEqual(groupItemsByStory([], []), []);
+  });
   if (failures > 0) {
     console.log(`\n${failures} client API check(s) failed.`);
     process.exitCode = 1;
