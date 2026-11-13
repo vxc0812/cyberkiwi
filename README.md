@@ -1,278 +1,78 @@
-# 📡 Radar RSS
+# CyberKiwi
 
-<div align="center">
+CyberKiwi is a cybersecurity news intelligence client. It aggregates security news feeds, groups duplicate coverage into stories, and offers reader mode and AI briefings. It runs as a web app, an Electron desktop app, a Tauri desktop build, and Capacitor Android and iOS apps.
 
-[![Release](https://img.shields.io/github/v/release/dznass-cmd/RadarRSS?color=orange&label=Release&style=flat-square)](https://github.com/dznass-cmd/RadarRSS/releases)
-[![License](https://img.shields.io/github/license/dznass-cmd/RadarRSS?color=blue&style=flat-square)](LICENSE)
-[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black&style=flat-square)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white&style=flat-square)](https://www.typescriptlang.org)
-[![Electron](https://img.shields.io/badge/Electron-Desktop-47848F?logo=electron&logoColor=white&style=flat-square)](https://www.electronjs.org)
-[![Linux](https://img.shields.io/badge/Linux-AppImage%20%7C%20Deb-FCC624?logo=linux&logoColor=black&style=flat-square)](https://github.com/dznass-cmd/RadarRSS/releases)
-[![Rust](https://img.shields.io/badge/Rust-Tauri%202.0-DEA584?logo=rust&logoColor=black&style=flat-square)](https://github.com/dznass-cmd/RadarRSS/releases)
-[![Android](https://img.shields.io/badge/Android-APK%20Native-3DDC84?logo=android&logoColor=white&style=flat-square)](https://github.com/dznass-cmd/RadarRSS/releases)
-[![Gemini](https://img.shields.io/badge/Google%20Gemini-AI%20Powered-8E75B2?logo=google&logoColor=white&style=flat-square)](https://ai.google.dev)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS%20v4-38B2AC?logo=tailwind-css&logoColor=white&style=flat-square)](https://tailwindcss.com)
+> **Status: pre-beta.** The current build is a local reader backed by a small Express server. Centralized ingestion, accounts and grounded AI chat are planned, not implemented. See [`CYBERKIWI_PRODUCT_DEVELOPMENT_PLAN.md`](../CYBERKIWI_PRODUCT_DEVELOPMENT_PLAN.md).
 
-<br />
+## Features
 
-**Real-time intelligent dynamic RSS news aggregator with Google Gemini AI curation, Windows and Linux desktop applications, and native Android app support.**
+- Curated cybersecurity feed catalog, plus custom RSS/Atom feeds and OPML import/export.
+- Story clustering: duplicate coverage from several outlets is grouped under one story.
+- Reader mode: full article extraction (Readability + DOMPurify sanitization).
+- Bookmarks, archive, dark and light themes, English and Portuguese UI.
+- Optional AI briefings, translation and block curation, served by the CyberKiwi server.
+- Desktop notifications for breaking-news keywords.
 
-**English** • [Português (Brasil)](README.pt-BR.md)
+## Quick start
 
-<br />
-
-[📥 Download App](#-download--installation-windows-linux--android) • [💡 Tips & Best Practices](#-tips--best-practices) • [🚀 What's New in v0.2.0](#-whats-new-in-v020) • [✨ Key Features](#-key-features) • [🚀 Getting Started](#-getting-started-locally) • [🤖 AI Configuration](#-ai-configuration-google-gemini) • [🔄 Auto-Updates](#-automatic-updates)
-
-<br /><br />
-
-<p align="center">
-  <img src="images/dashboard_preview.jpg" alt="Radar RSS Dashboard Preview" width="100%" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.5);" />
-</p>
-
-</div>
-
----
-
-## 📖 About the Project
-
-**Radar RSS** monitors multiple news portals and RSS feeds in real time, automatically organizing articles into modular, customizable category blocks (such as *Headlines*, *Technology*, *Finance & Business*, *World News*, *Gaming & Entertainment*, and custom topics).
-
-Powered by **Google Gemini Artificial Intelligence**, Radar RSS synthesizes executive bullet-point summaries, extracts key takeaways, evaluates urgency for instant breaking news alerts, and translates foreign feeds on the fly — eliminating clutter and saving you hours of reading time.
-
----
-
-## ✨ Key Features
-
-- ⚡ **Real-Time Feed Aggregation:** High-throughput async ingestion of national and international RSS/Atom feeds with continuous background updates.
-- 🧩 **Cross-Feed Story Clustering & Deduplication:**
-  - Automatically identifies and consolidates identical news events reported across multiple outlets (e.g. Reuters, The Verge, TechCrunch) into a unified story cluster.
-  - Multi-signal similarity engine: token overlap, n-grams, named entity/number matching, action divergence protection (preventing false merges like "announces new iPhone" vs "raises iPhone price"), temporal decay, and canonical URL normalization.
-  - Multi-source UI badge ("3 fontes"), expandable coverage drawer, and interactive source switcher inside the reader.
-  - Consolidated multi-source AI executive briefings synthesizing all reporting viewpoints into a unified briefing without duplicates.
-  - User-configurable clustering strategies (Balanced, Conservative, Aggressive) and time windows in Settings.
-- 🧠 **Smart AI Curation (Google Gemini):**
-  - Instant executive bullet summaries per topic or article.
-  - Contextual urgency evaluation with automatic **Breaking News** badges and sound alerts.
-  - Multi-language translation and synthesis for global articles.
-- 🖼️ **Smart Image Extraction (`SafeImage`):** Robust parsing for `media:content`, `media:thumbnail`, `enclosure`, and embedded HTML `<img>` elements with relative URL normalization, tracker pixel filtering (1x1 blocking), and graceful visual fallback placeholders.
-- 🖥️ **Windows and Linux Desktop App:** High-performance native Electron window with titlebar integration, keyboard shortcuts, and background tray support.
-- 📱 **Native Android Mobile App:** Seamless touch experience built with Capacitor, featuring pull-to-refresh gestures, haptic feedback, theme synchronization, and Text-to-Speech (TTS).
-- 🔄 **Seamless Auto-Updates:** Built-in background update engine powered by official GitHub Releases.
-- 🎨 **Modern & Adaptive UI:**
-  - Dark and Light mode themes with custom accent color palettes (Amber, Emerald, Cyan, Violet, Pink, etc.).
-  - Flexible block layouts: Hero Highlights, Responsive Grid, Compact Cards, and Editorial Lists.
-  - Distraction-free **Focus Reader Mode** with adjustable typography and font scaling.
-
-<br />
-
-<p align="center">
-  <img src="images/article_reader_preview.jpg" alt="Radar RSS Article Reader with AI" width="90%" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.5);" />
-</p>
-
----
-
-## 📥 Download & Installation (Windows, Linux & Android)
-
-You can download pre-compiled releases directly from the [GitHub Releases](https://github.com/dznass-cmd/RadarRSS/releases) page:
-
-| Platform | Version | Description | Download Link |
-|---|---|---|:---:|
-| 🐧 Linux | 📦 **AppImage Universal** | Standalone portable executable. Works across all Linux distributions | [Download AppImage (.AppImage)](https://github.com/dznass-cmd/RadarRSS/releases/latest) |
-| 🐧 Linux | 📦 **Debian / Ubuntu Package** | Native package for Debian, Ubuntu, Linux Mint and Pop!_OS | [Download Deb (.deb)](https://github.com/dznass-cmd/RadarRSS/releases/latest) |
-| 🦀 Linux | ⚡ **Rust / Tauri Edition** | Ultra-lightweight native release binary (6.8 MB, 50% less RAM) | [Download Rust Binary (.tar.gz)](https://github.com/dznass-cmd/RadarRSS/releases/latest) |
-| 🪟 Windows | 💿 **Official Installer** | Recommended. Installs shortcuts and **receives silent auto-updates** | [Download Setup (.exe)](https://github.com/dznass-cmd/RadarRSS/releases/latest) |
-| 🪟 Windows | 💼 **Portable Edition** | Standalone single executable. Runs instantly without installation | [Download Portable (.exe)](https://github.com/dznass-cmd/RadarRSS/releases/latest) |
-| 📱 Android | 📦 **Native APK** | Signed native mobile app for Android smartphones and tablets | [Download APK (.apk)](https://github.com/dznass-cmd/RadarRSS/releases/latest) |
-
-### Linux Details (x64)
-
-Official Linux releases are published in [GitHub Releases](https://github.com/dznass-cmd/RadarRSS/releases):
-
-- **AppImage:** download `radar-rss-0.2.0-x86_64.AppImage`, make it executable and run:
-  ```bash
-  chmod +x radar-rss-0.2.0-x86_64.AppImage
-  ./radar-rss-0.2.0-x86_64.AppImage
-  ```
-  If FUSE is missing, install `libfuse2` on Ubuntu 22.04 (`libfuse2t64` on Ubuntu 24.04), or launch with `--appimage-extract-and-run`.
-- **Debian / Ubuntu:** install `radar-rss-0.2.0-amd64.deb`:
-  ```bash
-  sudo apt install ./radar-rss-0.2.0-amd64.deb
-  ```
-  Launch **Radar RSS** from your desktop application launcher or terminal.
-- **Rust / Tauri Native Binary:** unpack `radar-rss-v0.2.0-linux-x86_64.tar.gz` and run:
-  ```bash
-  tar -xzf radar-rss-v0.2.0-linux-x86_64.tar.gz
-  ./radar-rss
-  ```
-
-AppImage supports automatic updates when stored in a writable directory. For `.deb`, checking for updates opens the releases page so you can install the new package.
-
-**Start with the system** uses XDG autostart. Linux closes the window normally by default; enable minimize-to-tray only when your desktop supports tray icons (GNOME may require an AppIndicator extension). Configure AI in the application, or put `GEMINI_API_KEY=your_key` in `${XDG_CONFIG_HOME:-~/.config}/Radar RSS/.env`.
-
-Build on Linux using Node.js 22 and npm:
+Requirements: Node.js 18 or newer.
 
 ```bash
-npm ci
-npm run build:linux
+npm install
+npm run dev          # http://localhost:3000
 ```
 
-Both packages are generated in `release/`. Initial Linux support targets 64-bit Intel/AMD processors.
+Without an AI key, reading, feeds and reader mode work normally. AI features show as unavailable.
 
----
+## Configuration
 
-## 💡 Tips & Best Practices
+Copy `.env.example` to `.env` (or `.env.local`) and set values as needed:
 
-Make the most of Radar RSS with these practical tips:
-
-### 1. 📖 Distraction-Free Reading (Reader View)
-* Click any news article and use the toggle switch at the top-right to switch between **Feed Summary** and **Full Article**.
-* The built-in extraction engine (**Mozilla Readability + DOMPurify**) scrapes the destination news page, stripping out ads, banners, partial paywalls, cookie prompts, and tracking scripts.
-* The blue reading bar at the top dynamically tracks your reading progress as you scroll, showing estimated reading time (e.g., `⏱️ 3 min read`).
-
-### 2. 🤖 Unlock Gemini AI for Free
-* Radar RSS works 100% as a full-featured RSS reader without any API keys.
-* To unlock **AI-generated executive bullet summaries**, automatic block curation, and real-time translation:
-  1. Head over to [Google AI Studio](https://aistudio.google.com/) and click **"Create API Key"** (free, no credit card required).
-  2. In Radar RSS, open **Settings** (gear icon ⚙️ or <kbd>Ctrl + ,</kbd>).
-  3. Paste your key in the **"Google Gemini API Key"** field and click Save.
-
-### 3. 📥 Seamless Migration via OPML 2.0 (Feedly, Inoreader, Google Reader)
-* Already using another RSS reader? You don't have to add feeds one by one:
-  1. In your current RSS app (Feedly, Inoreader, NetNewsWire, Pocket), export your subscriptions as an `.opml` file.
-  2. In Radar RSS, click **Manage Feeds** and choose **Import OPML**.
-  3. The parser will automatically recreate your folders and assign feeds to matching Bento categories.
-  4. Use **Export OPML** at any time to create an interoperable backup of all your subscriptions.
-
-### 4. ⚡ Which Desktop Version on Linux? (Rust vs AppImage/Electron)
-* **Native Rust / Tauri:** Recommended for maximum **speed, battery efficiency, and minimal memory footprint**. Consumes only ~150 MB of RAM (50% less than Electron), launches in <50ms, and binary size is only 6.8 MB.
-* **Universal AppImage (Electron):** Recommended for instant 1-click execution across any Linux distribution with silent background auto-updates.
-
-### 5. 🐧 Running AppImage Without the Terminal
-* Downloaded the `.AppImage` via your browser?
-* In your file manager (Files, Dolphin, Nemo, Thunar), right-click the downloaded file -> select **Properties** -> open **Permissions** -> check **"Allow executing file as program"**.
-* You can now simply double-click the file to launch Radar RSS!
-
-### 6. ⌨️ Desktop Keyboard Shortcuts
-| Shortcut | Action |
+| Variable | Purpose |
 |---|---|
-| <kbd>F5</kbd> or <kbd>Ctrl + R</kbd> | Refresh all news feeds immediately |
-| <kbd>Ctrl + F</kbd> | Focus the global search bar |
-| <kbd>Ctrl + ,</kbd> | Open Settings modal |
-| <kbd>Ctrl + B</kbd> | View bookmarked/saved articles |
-| <kbd>Ctrl + N</kbd> | Create a new custom news block |
-| <kbd>Ctrl + D</kbd> | Toggle between Dark and Light mode |
-| <kbd>Esc</kbd> | Close any open modal or clear search |
+| `GEMINI_API_KEY` | Server-side Google Gemini key. Never sent to the browser. |
+| `PORT` | Server port (default `3000`). |
+| `ALLOWED_ORIGIN` | Allowed CORS origin in production. |
+| `TRUST_PROXY_HOPS` | Number of trusted reverse proxies in front of the server (default `0`). Set only when a proxy is in front. |
 
----
+## Scripts
 
-## 🚀 What's New in v0.2.0
-
-* **📖 Full Article Reader View:** Clean reader mode powered by Mozilla Readability and DOMPurify with dynamic scroll progress and word count.
-* **📥 Universal OPML 2.0:** High-speed bulk import and export with category folder hierarchies and intelligent deduplication.
-* **🦀 Native Rust & Tauri 2.0 Desktop Target:** New lightweight desktop architecture using 51% less RAM with an ultra-compact 6.8 MB binary.
-* **📦 Ready-to-Use Pre-Compiled Executables:** Official Windows installer & portable (`.exe`), Linux AppImage, `.deb` package, and standalone Rust binaries available on [GitHub Releases](https://github.com/dznass-cmd/RadarRSS/releases/tag/v0.2.0).
-* **🎨 Brand Identity & Icon Standardization:** Resolved Linux WM_CLASS conflicts and integrated high-resolution icons with standard desktop environments.
-* **🧪 35/35 Automated Tests Passing:** 100% test coverage across story clustering, OPML parsing, and full article extraction.
-
----
-
-### Prerequisites
-* [Node.js](https://nodejs.org) (v18.0.0 or higher)
-* `npm` or equivalent package manager
-* [Android Studio](https://developer.android.com/studio) / Android SDK (Optional, only needed if compiling the Android APK locally)
-
-### Step-by-Step Setup
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/dznass-cmd/RadarRSS.git
-   cd RadarRSS
-   ```
-
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-3. **Configure Google Gemini API Key (Optional for AI features):**
-   Create a `.env.local` file in the root directory:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   ```
-
-4. **Start the local development server:**
-   ```bash
-   npm run dev
-   ```
-   Open your browser at `http://localhost:3000`.
-
-5. **Launch in Electron desktop mode:**
-   ```bash
-   npm run desktop
-   ```
-
-6. **Build and synchronize with Android (Capacitor):**
-   ```bash
-   npm run build:android
-   npm run open:android
-   ```
-
----
-
-## 🤖 AI Configuration (Google Gemini)
-
-Radar RSS uses the modern official `@google/genai` SDK:
-
-1. Grab a free API key at [Google AI Studio](https://aistudio.google.com/).
-2. **Development:** Add `GEMINI_API_KEY=your_key` to `.env.local`.
-3. **Production / Desktop:** Place a `.env` file containing `GEMINI_API_KEY=your_key` in the same directory as `Radar RSS.exe`.
-
-> *Note:* If no API key is configured, all core RSS reading, live updating, custom feed management, and filtering features continue to work normally, with AI summary badges gracefully disabled.
-
----
-
-## 🛠️ Architecture & Tech Stack
-
-| Layer | Technologies |
+| Command | What it does |
 |---|---|
-| **Frontend** | [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org), [Vite](https://vitejs.dev), [Tailwind CSS 4](https://tailwindcss.com) |
-| **Local Server** | [Node.js](https://nodejs.org), [Express](https://expressjs.com), [rss-parser](https://www.npmjs.com/package/rss-parser) |
-| **Artificial Intelligence** | [Google Gemini API](https://ai.google.dev) (`@google/genai`) |
-| **Mobile App** | [Capacitor](https://capacitorjs.com) (Native Android runtime) |
-| **Desktop Packaging** | [Electron](https://www.electronjs.org), [electron-builder](https://www.electron.build) |
-| **Auto-Updater & CI/CD** | [electron-updater](https://www.electron.build/auto-update), [GitHub Actions](https://github.com/features/actions) |
-| **Icons & Micro-interactions** | [Lucide React](https://lucide.dev), [Motion](https://motion.dev) |
+| `npm run dev` | Development server (Vite + API). |
+| `npm run lint` | Type check (`tsc --noEmit`). |
+| `npm test` | Unit tests: clustering, OPML, readability, outbound network safety. |
+| `npm run build` | Production web build and server bundle. |
+| `npm run start` | Run the built server (production mode). |
+| `npm run desktop` | Build and launch the Electron app. |
+| `npm run build:win` / `build:linux` | Electron installers. |
+| `npm run desktop:tauri` / `build:tauri` | Tauri desktop (requires Rust). |
+| `npm run build:android` | Build web assets and sync to Android. Then `cd android && ./gradlew assembleDebug`. |
+| `npx cap sync ios` | Sync web assets to iOS. Open with `npx cap open ios`. |
 
----
+See [DEVELOPMENT.md](DEVELOPMENT.md) for platform details.
 
-## 📦 Available Scripts
+## Security
 
-* `npm run dev` — Starts the Express backend paired with Vite hot-module replacement.
-* `npm run build` — Compiles the React web application and bundles the server into `dist/`.
-* `npm run desktop` — Launches the application in an Electron desktop shell.
-* `npm run build:linux` — Builds Linux x64 AppImage and Debian packages in `release/`.
-* `npm run test:desktop` — Tests Linux and Windows autostart behavior.
-* `npm run publish:linux` — Builds and uploads Linux packages to GitHub Releases.
-* `npm run build:win` — Compiles Windows executables (NSIS installer + portable `.exe`) inside `release/`.
-* `npm run build:android` — Compiles web assets and synchronizes the native Android project.
-* `npm run publish:win` — Packages and publishes a release asset directly to GitHub.
-* `npm run lint` — Performs static type checking via TypeScript (`tsc --noEmit`).
+- The browser never holds an AI key. AI calls go through the CyberKiwi server.
+- Outbound fetches (feeds, validation, article extraction) resolve DNS first and refuse private, loopback, link-local and reserved addresses. Redirects are re-validated at every hop.
+- Response sizes are capped, and API requests are rate limited.
+- In production the server binds to `127.0.0.1` and only accepts the configured origin.
 
----
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
-## 🔄 Automatic Updates
+## Project layout
 
-The Windows desktop installer features background update verification via GitHub Releases:
+```
+server.ts              Express API: feeds, validation, article extraction, AI endpoints
+server/netSafety.ts    Shared private-address checks for all outbound requests
+src/                   React client (App, components, services, i18n)
+electron/              Electron main and preload processes
+src-tauri/             Tauri (Rust) desktop target
+android/ ios/          Capacitor native projects
+tests/                 Unit tests
+```
 
-1. When launched, the application checks the GitHub Releases API for newer semantic version tags.
-2. If an update is detected, the installer downloads quietly in the background.
-3. Once ready, an update banner offers a single-click restart to apply the latest build.
+## License
 
-To publish a new version, simply increment `version` in `package.json` and push a `vX.Y.Z` tag — **GitHub Actions** will automatically compile and publish the Windows binaries.
-
----
-
-## 📄 License
-
-This project is open-source and released under the [MIT License](LICENSE).
-
+MIT. See [LICENSE](LICENSE).

@@ -2,22 +2,21 @@
 
 ## Supported Versions
 
-We actively provide security updates for the following versions:
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.0.x   | :white_check_mark: |
-| 2.0.x   | :white_check_mark: |
-| < 2.0   | :x:                |
-
----
+| Version | Supported |
+| ------- | --------- |
+| 0.2.x   | Yes (current pre-beta) |
+| < 0.2   | No |
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability within **Radar RSS**, please do **NOT** open a public issue.
+Please do **not** open a public issue for security problems.
 
-Instead, please report it responsibly by:
-1. Opening a **Private Security Advisory** on GitHub via [Security Advisories](https://github.com/dznass-cmd/RadarRSS/security/advisories/new).
-2. Providing a clear summary of the issue, severity, reproduction steps, and potential impact.
+Report privately through GitHub Security Advisories:
+https://github.com/cyberkiwi/cyberkiwi-client/security/advisories/new
 
-We will review the vulnerability promptly, acknowledge receipt, and coordinate a fix and release.
+Include:
+1. A short summary and the affected component (for example `server.ts`, `server/netSafety.ts`, or a client build).
+2. Reproduction steps and the version or commit.
+3. Your assessment of impact.
+
+We will acknowledge receipt, confirm the issue, and coordinate a fix and release. Please give us reasonable time to respond before any public disclosure.

@@ -1,6 +1,6 @@
-# Contributing to Radar RSS
+# Contributing to CyberKiwi
 
-Thank you for your interest in contributing to **Radar RSS**! We welcome bug reports, feature requests, documentation improvements, and code contributions from the community.
+Thank you for your interest in contributing to **CyberKiwi**! We welcome bug reports, feature requests, documentation improvements, and code contributions from the community.
 
 ---
 
@@ -13,7 +13,7 @@ Please maintain a respectful, welcoming, and harassment-free environment for eve
 ## How to Contribute
 
 ### 1. Reporting Bugs
-- Search existing [Issues](https://github.com/dznass-cmd/RadarRSS/issues) before opening a new one.
+- Search existing [Issues](https://github.com/cyberkiwi/cyberkiwi-client/issues) before opening a new one.
 - Use the **Bug Report** template and include:
   - Clear title and detailed description.
   - Steps to reproduce the issue.
@@ -46,8 +46,8 @@ Please maintain a respectful, welcoming, and harassment-free environment for eve
 
 ```bash
 # Clone your fork
-git clone https://github.com/your-username/RadarRSS.git
-cd RadarRSS
+git clone https://github.com/cyberkiwi/cyberkiwi-client.git
+cd cyberkiwi-client
 
 # Install dependencies
 npm install
@@ -65,4 +65,4 @@ npm run build:android
 ---
 
 ## License
-By contributing to Radar RSS, you agree that your contributions will be licensed under the project's [MIT License](LICENSE).
+By contributing to CyberKiwi, you agree that your contributions will be licensed under the project's [MIT License](LICENSE).
