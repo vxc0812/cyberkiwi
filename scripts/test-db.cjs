@@ -46,6 +46,7 @@ function run(cmd, args, env) {
   const env = { DATABASE_URL: testUrl };
   run('npx', ['prisma', 'migrate', 'deploy'], env);
   run('npx', ['tsx', 'tests/integration/ingestion.db.test.ts'], env);
+  run('npx', ['tsx', 'tests/integration/readApi.db.test.ts'], env);
 })().catch((err) => {
   console.error('[test-db] failed:', err.message);
   process.exit(1);
