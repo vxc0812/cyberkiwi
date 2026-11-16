@@ -3,6 +3,7 @@ import DOMPurify from 'dompurify';
 import { getApiBaseUrl } from './apiAdapter';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { ExtractedArticle } from '../types';
+import { normalizeFetchTarget } from '../utils/fetchTarget';
 
 const clientCache = new Map<string, ExtractedArticle>();
 
@@ -42,7 +43,10 @@ function fixRelativeUrls(container: Element, baseUrl: string): void {
 /**
  * Client-side fallback extractor for Capacitor Native or offline environments
  */
-async function extractClientSide(url: string): Promise<ExtractedArticle> {
+async function extractClientSide(input: string): Promise<ExtractedArticle> {
+  // This fetch runs on the device or in the browser, so it gets the same target check as the server (F28, F40).
+  const url = normalizeFetchTarget(input);
+  if (!url) throw new Error('Article URL refused: only public http(s) addresses can be fetched');
   let html = '';
 
   if (isNativePlatform()) {
@@ -97,7 +101,10 @@ async function extractClientSide(url: string): Promise<ExtractedArticle> {
     throw new Error('Não foi possível identificar o corpo do artigo na página');
   }
 
-  // Sanitize via DOMPurify
+  // Sanitize via DOMPurify. Fail closed: unsupported DOMPurify returns its input unchanged.
+  if (!DOMPurify.isSupported) {
+    throw new Error('HTML sanitizer is unavailable');
+  }
   const sanitized = DOMPurify.sanitize(parsed.content, {
     ALLOWED_TAGS: [
       'div', 'p', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
@@ -136,8 +143,32 @@ async function extractClientSide(url: string): Promise<ExtractedArticle> {
  * Fetches and extracts the full readable article from the given URL.
  * Automatically leverages server-side proxy extraction with client-side fallback.
  */
-export async function fetchFullArticle(url: string): Promise<ExtractedArticle> {
-  if (!url || !/^https?:\/\//i.test(url)) {
+const ARTICLE_ALLOWED_TAGS = [
+  'div', 'p', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'ul', 'ol', 'li', 'blockquote', 'strong', 'b', 'em', 'i',
+  'u', 'a', 'img', 'figure', 'figcaption', 'code', 'pre', 'hr',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td', 'time',
+];
+const ARTICLE_ALLOWED_ATTR = ['src', 'href', 'alt', 'title', 'target', 'rel', 'class', 'id', 'loading', 'datetime'];
+
+/**
+ * Re-sanitizes article HTML returned by the server. Returns null when DOMPurify has no working DOM,
+ * so the caller falls back to client-side extraction instead of rendering unsanitized HTML.
+ */
+function sanitizeServerArticle(article: ExtractedArticle): ExtractedArticle | null {
+  if (!DOMPurify.isSupported) return null;
+  const contentHtml = DOMPurify.sanitize(String(article.contentHtml ?? ''), {
+    ALLOWED_TAGS: ARTICLE_ALLOWED_TAGS,
+    ALLOWED_ATTR: ARTICLE_ALLOWED_ATTR,
+    ALLOW_UNKNOWN_PROTOCOLS: false,
+  });
+  return { ...article, contentHtml };
+}
+
+export async function fetchFullArticle(input: string): Promise<ExtractedArticle> {
+  // Feed-supplied links are checked before anything is requested (F41).
+  const url = normalizeFetchTarget(input);
+  if (!url) {
     throw new Error('URL inválida para extração de artigo');
   }
 
@@ -148,22 +179,34 @@ export async function fetchFullArticle(url: string): Promise<ExtractedArticle> {
   }
 
   // 2. Try server-side extraction endpoint first
+  let serverRefused = false;
   try {
     const apiBase = getApiBaseUrl();
     const endpoint = `${apiBase}/api/article/extract?url=${encodeURIComponent(url)}`;
     const resp = await fetch(endpoint, {
       signal: AbortSignal.timeout(12000),
     });
+    // 400 means the server's own SSRF or URL policy rejected the target. Do not retry it from the client.
+    if (resp.status === 400) serverRefused = true;
 
     if (resp.ok) {
       const data = await resp.json();
       if (data.success && data.article) {
-        clientCache.set(url, data.article);
-        return data.article;
+        // Never trust server HTML as-is: sanitize again before it reaches the reader.
+        const safe = sanitizeServerArticle(data.article as ExtractedArticle);
+        if (safe) {
+          clientCache.set(url, safe);
+          return safe;
+        }
+        console.warn('[ReadabilityService] Sanitizer unavailable for server article; using client extraction');
       }
     }
   } catch (serverErr) {
     console.warn('[ReadabilityService] Server extract failed, trying client fallback:', serverErr);
+  }
+
+  if (serverRefused) {
+    throw new Error('Article URL refused by server policy');
   }
 
   // 3. Client-side extraction fallback

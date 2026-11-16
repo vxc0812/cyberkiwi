@@ -215,14 +215,11 @@ export function parseFilters(q: Record<string, unknown>):
 /** Prisma condition for one article, shared by article lists and story membership. */
 export function articleWhere(f: ArticleFilters): Record<string, unknown> {
   const and: Record<string, unknown>[] = [];
-  if (f.category || f.feedId) {
-    and.push({
-      feed: {
-        ...(f.category ? { category: f.category } : {}),
-        ...(f.feedId ? { id: f.feedId } : {}),
-      },
-    });
-  }
+  // Public reads never show articles from a deactivated feed or source (report F51).
+  const feed: Record<string, unknown> = { active: true, source: { active: true } };
+  if (f.category) feed.category = f.category;
+  if (f.feedId) feed.id = f.feedId;
+  and.push({ feed });
   if (f.keywords.length > 0) {
     and.push({
       OR: f.keywords.flatMap((t) => [
@@ -303,8 +300,9 @@ export interface ReadApiOptions {
 export function createReadApi(db: PrismaClient, options: ReadApiOptions = {}): Router {
   const router = Router();
 
-  router.use((_req, res, next) => {
-    res.setHeader('Cache-Control', 'private, max-age=30');
+  router.use((req, res, next) => {
+    // Operator data and its auth errors are never cached (report F29). Public reads may be briefly cached.
+    res.setHeader('Cache-Control', req.path.startsWith('/ingestion') ? 'no-store' : 'private, max-age=30');
     next();
   });
 

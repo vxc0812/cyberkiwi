@@ -1,5 +1,80 @@
 @import "tailwindcss";
 
+/* Bundled faces (SIL OFL 1.1). Files live in public/fonts/ and are served from the app root,
+   so no request leaves the app. Only the weights the design uses are bundled. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Design tokens: typefaces and corner radius. Tailwind generates utilities from these
+   (font-display, font-sans, font-mono, rounded-hero, rounded-card, rounded-control, rounded-chip). */
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-hero: 24px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-chip: 8px;
+
+  /* Type scale from docs/design-plan.md. Floor for anything a reader needs is 14px. */
+  --text-meta: 0.875rem;
+  --text-meta--line-height: 1.5;
+  --text-summary: 1rem;
+  --text-summary--line-height: 1.55;
+  --text-step: 1.125rem;
+  --text-step--line-height: 1.55;
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.25;
+  --text-display: 1.75rem;
+  --text-display--line-height: 1.25;
+}
+
+/* Only the 400 weight of JetBrains Mono is bundled. Stop the browser from faking bold for it. */
+.font-mono {
+  font-synthesis: none;
+}
+
 :root {
   --color-primary: #f97316;
   --color-primary-hover: #ea580c;
@@ -17,7 +92,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-:where(button, a, input, select, textarea):focus-visible {
+:where(button, a, input, select, textarea, [role="button"]):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 3px;
 }

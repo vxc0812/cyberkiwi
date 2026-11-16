@@ -265,20 +265,59 @@ function parseOpmlWithDom(doc: Document): OpmlParseResult {
 /**
  * Robust regex-based OPML parser for Node.js tests and environments without DOMParser
  */
+/** Folders nested deeper than this are read as plain outlines. Bounds memory on crafted input (F31, F38). */
+const MAX_OUTLINE_DEPTH = 32;
+
+/**
+ * Linear pass over <outline> tags. Each tag is found by a pattern with no nested repetition, openers are
+ * paired with closers using a stack, and a folder's inner text is cut from the source. Unlike a lazy
+ * "...</outline>" pattern, an unclosed tag never makes the scan run to the end of the input for each tag.
+ */
+function outlineElements(xml: string): { attrs: string; innerContent?: string }[] {
+  const tokenRe = /<(\/?)outline\b([^>]*)>/gi;
+  const tokens: { closing: boolean; attrs: string; start: number; end: number; selfClosing: boolean }[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(xml)) !== null) {
+    tokens.push({
+      closing: m[1] === '/',
+      attrs: m[2],
+      start: m.index,
+      end: m.index + m[0].length,
+      selfClosing: m[2].endsWith('/'),
+    });
+  }
+
+  const openStack: number[] = [];
+  const closerOf = new Map<number, number>();
+  tokens.forEach((t, i) => {
+    if (t.closing) {
+      const open = openStack.pop();
+      if (open !== undefined) closerOf.set(open, i);
+    } else if (!t.selfClosing && openStack.length < MAX_OUTLINE_DEPTH) {
+      openStack.push(i);
+    }
+  });
+
+  const out: { attrs: string; innerContent?: string }[] = [];
+  tokens.forEach((t, i) => {
+    if (t.closing) return;
+    const attrs = t.selfClosing ? t.attrs.slice(0, -1) : t.attrs;
+    const closer = closerOf.get(i);
+    out.push({ attrs, innerContent: closer !== undefined ? xml.slice(t.end, tokens[closer].start) : undefined });
+  });
+  return out;
+}
+
 function parseOpmlWithRegex(xmlText: string): OpmlParseResult {
   const feeds: RssFeed[] = [];
   const categoriesSet = new Set<string>();
   const seenUrls = new Set<string>();
-
-  // Extract outline tags (either self-closing <outline .../> or paired <outline ...>...</outline>)
-  const outlineRegex = /<outline\b([^>]*?)(?:\/>|>([\s\S]*?)<\/outline>)/gi;
-  let match: RegExpExecArray | null;
   let idx = 0;
 
   // Search outlines with folder hierarchy
-  while ((match = outlineRegex.exec(xmlText)) !== null) {
-    const attrs = match[1];
-    const innerContent = match[2];
+  for (const el of outlineElements(xmlText)) {
+    const attrs = el.attrs;
+    const innerContent = el.innerContent;
 
     const xmlUrl = getTagAttribute(attrs, 'xmlUrl') || getTagAttribute(attrs, 'xmlurl') || getTagAttribute(attrs, 'url');
 

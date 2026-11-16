@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { normalizeExternalUrl } from '../utils/externalUrl';
 import {
   X,
   ExternalLink,
@@ -105,7 +106,28 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   useEffect(() => {
     if (!article) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !modalRef.current) return;
+      const focusable = Array.from(modalRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ));
+      if (focusable.length === 0) {
+        event.preventDefault();
+        modalRef.current.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === modalRef.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -193,6 +215,8 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   const displayTitle = currentSource ? currentSource.title : article?.title || '';
   const displaySnippet = currentSource ? currentSource.contentSnippet : article?.contentSnippet || '';
   const displayLink = currentSource ? currentSource.link : article?.link || '';
+  // Only plain http(s) links become navigable. A javascript: or data: link from a feed is never rendered as a link.
+  const safeDisplayLink = normalizeExternalUrl(displayLink);
   const displaySourceName = currentSource ? currentSource.sourceName : article?.sourceName || '';
   const displayAuthor = currentSource ? currentSource.author : article?.author;
   const displayPubDate = currentSource ? currentSource.pubDate : article?.pubDate || '';
@@ -394,13 +418,13 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
       {swipeOffsetX !== 0 && (
         <div className="absolute inset-0 pointer-events-none z-60 flex items-center justify-between px-6">
           {swipeOffsetX > 30 && (
-            <div className="flex items-center gap-2 bg-neutral-900/90 border border-neutral-700 px-4 py-2 rounded-2xl text-xs font-bold text-amber-400 backdrop-blur-md shadow-xl animate-in fade-in">
+            <div className="flex items-center gap-2 bg-neutral-900/90 border border-neutral-700 px-4 py-2 rounded-card text-sm font-bold text-amber-400 backdrop-blur-md shadow-xl animate-in fade-in">
               <ArrowLeft className="w-4 h-4" />
               <span>{hasPrev ? t.reader.prevStory : t.reader.close}</span>
             </div>
           )}
           {swipeOffsetX < -30 && hasNext && (
-            <div className="ml-auto flex items-center gap-2 bg-neutral-900/90 border border-neutral-700 px-4 py-2 rounded-2xl text-xs font-bold text-amber-400 backdrop-blur-md shadow-xl animate-in fade-in">
+            <div className="ml-auto flex items-center gap-2 bg-neutral-900/90 border border-neutral-700 px-4 py-2 rounded-card text-sm font-bold text-amber-400 backdrop-blur-md shadow-xl animate-in fade-in">
               <span>{t.reader.nextStory}</span>
               <ChevronRight className="w-4 h-4" />
             </div>
@@ -421,7 +445,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
           opacity: 1 - Math.abs(swipeOffsetX) / 700,
           transition: isAnimating ? 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.25s ease' : 'none',
         }}
-        className={`relative w-full ${isFocusMode ? 'max-w-3xl h-[95vh]' : 'max-w-2xl max-h-[90vh]'} rounded-3xl border shadow-2xl flex flex-col overflow-hidden ${
+        className={`relative w-full ${isFocusMode ? 'max-w-3xl h-[95vh]' : 'max-w-2xl max-h-[90vh]'} rounded-hero border shadow-2xl flex flex-col overflow-hidden ${
           theme === 'dark' ? 'bg-neutral-900 border-neutral-700 text-neutral-100' : 'bg-white border-neutral-300 text-neutral-900'
         }`}
       >
@@ -440,8 +464,9 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
             {hasPrev && onPrevArticle && (
               <button
                 onClick={onPrevArticle}
+                aria-label={t.reader.prevStory}
                 title={`${t.reader.prevStory} (←)`}
-                className={`p-1.5 rounded-xl border transition-colors ${
+                className={`p-1.5 rounded-control border transition-colors ${
                   theme === 'dark' ? 'hover:bg-neutral-800 border-neutral-700 text-neutral-300' : 'hover:bg-neutral-200 border-neutral-300 text-neutral-700'
                 }`}
               >
@@ -449,10 +474,10 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
               </button>
             )}
 
-            <span className={`px-2.5 py-1 rounded text-[10px] font-black uppercase ${acc.bg} text-black tracking-wider shrink-0`}>
+            <span className={`px-2.5 py-1 rounded text-sm font-black ${acc.bg} text-black shrink-0`}>
               {displaySourceName}
             </span>
-            <span className="text-[10px] font-mono text-neutral-400 hidden sm:flex items-center gap-1">
+            <span className="text-sm font-mono text-neutral-400 hidden sm:flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-neutral-500" />
               {displayPubDate}
             </span>
@@ -461,8 +486,9 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
             {hasNext && onNextArticle && (
               <button
                 onClick={onNextArticle}
+                aria-label={t.reader.nextStory}
                 title={`${t.reader.nextStory} (→)`}
-                className={`p-1.5 rounded-xl border transition-colors ${
+                className={`p-1.5 rounded-control border transition-colors ${
                   theme === 'dark' ? 'hover:bg-neutral-800 border-neutral-700 text-neutral-300' : 'hover:bg-neutral-200 border-neutral-300 text-neutral-700'
                 }`}
               >
@@ -476,8 +502,10 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
             {/* Focus Reader Toggle */}
             <button
               onClick={() => setIsFocusMode(!isFocusMode)}
+              aria-label={isFocusMode ? 'Exit Focus Mode' : t.reader.focusMode}
+              aria-pressed={isFocusMode}
               title={isFocusMode ? 'Exit Focus Mode' : t.reader.focusMode}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-black uppercase tracking-wider transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-control border text-sm font-black transition-all ${
                 isFocusMode
                   ? `${acc.bg} text-black ${acc.border} shadow-md`
                   : theme === 'dark' ? `bg-neutral-800 border-neutral-700 ${acc.textDark} hover:bg-neutral-700` : `bg-neutral-200 border-neutral-300 ${acc.textLight} hover:bg-neutral-300`
@@ -489,21 +517,23 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
             {/* Font Size & Type Controls */}
             {isFocusMode && (
-              <div className={`flex items-center p-0.5 rounded-xl border ${
+              <div className={`flex items-center p-0.5 rounded-control border ${
                 theme === 'dark' ? 'bg-neutral-900 border-neutral-700' : 'bg-neutral-200 border-neutral-300'
               }`}>
                 <button
                   onClick={decreaseFontSize}
+                  aria-label="Decrease text size"
                   title="Smaller font"
                   className={`p-1.5 ${acc.textHover} transition-colors`}
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
-                <span className="text-[10px] font-mono font-bold px-1 uppercase text-neutral-400">
+                <span className="text-sm font-bold px-1 text-neutral-400">
                   {fontSize}
                 </span>
                 <button
                   onClick={increaseFontSize}
+                  aria-label="Increase text size"
                   title="Larger font"
                   className={`p-1.5 ${acc.textHover} transition-colors`}
                 >
@@ -516,8 +546,9 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
                 <button
                   onClick={() => setFontFamily(fontFamily === 'serif' ? 'sans' : fontFamily === 'sans' ? 'mono' : 'serif')}
+                  aria-label="Toggle typography"
                   title="Toggle typography"
-                  className={`px-2 py-1 text-[10px] font-black uppercase tracking-wider ${acc.textHover} transition-colors`}
+                  className={`px-2 py-1 text-sm font-black ${acc.textHover} transition-colors`}
                 >
                   {fontFamily}
                 </button>
@@ -528,8 +559,9 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
               <>
                 <button
                   onClick={handleShare}
+                  aria-label={t.reader.share}
                   title={t.reader.share}
-                  className={`p-2 rounded-xl border transition-colors ${
+                  className={`p-2 rounded-control border transition-colors ${
                     copied ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400' : theme === 'dark' ? 'hover:bg-neutral-800 border-neutral-700' : 'hover:bg-neutral-200 border-neutral-300'
                   }`}
                 >
@@ -538,8 +570,9 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
                 <button
                   onClick={() => onToggleBookmark(article)}
+                  aria-label={t.block.bookmark}
                   title={t.block.bookmark}
-                  className={`p-2 rounded-xl border transition-colors ${
+                  className={`p-2 rounded-control border transition-colors ${
                     isBookmarked ? `${acc.bgLight} ${acc.borderLight} ${acc.textDark}` : theme === 'dark' ? 'hover:bg-neutral-800 border-neutral-700' : 'hover:bg-neutral-200 border-neutral-300'
                   }`}
                 >
@@ -550,7 +583,8 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
             <button
               onClick={onClose}
-              className={`p-2 rounded-xl border transition-colors ${
+              aria-label={t.reader.close}
+              className={`p-2 rounded-control border transition-colors ${
                 theme === 'dark' ? 'hover:bg-neutral-800 border-neutral-700' : 'hover:bg-neutral-200 border-neutral-300'
               }`}
             >
@@ -567,26 +601,26 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
           {/* Focus Mode Indicator Banner */}
           {isFocusMode && (
-            <div className={`flex items-center justify-between text-[11px] font-mono ${acc.textDark} ${acc.bgLight} px-4 py-2 rounded-2xl border ${acc.borderLight}`}>
-              <span className="flex items-center gap-1.5 font-bold uppercase tracking-widest">
+            <div className={`flex items-center justify-between text-sm ${acc.textDark} ${acc.bgLight} px-4 py-2 rounded-card border ${acc.borderLight}`}>
+              <span className="flex items-center gap-1.5 font-bold">
                 <BookOpen className={`w-4 h-4 ${acc.text}`} />
                 {t.reader.focusMode}
               </span>
-              <span className="text-neutral-400 text-[10px]">Distraction free</span>
+              <span className="text-neutral-400 text-sm">Distraction free</span>
             </div>
           )}
 
           {/* Multi-Source Coverage Selector Tabs */}
           {isMultiSource && story && story.uniqueSources && story.uniqueSources.length > 1 && (
-            <div className={`p-3.5 rounded-2xl border ${
+            <div className={`p-3.5 rounded-card border ${
               theme === 'dark' ? 'bg-neutral-950/70 border-neutral-800' : 'bg-neutral-50 border-neutral-200'
             }`}>
               <div className="flex items-center justify-between gap-2 mb-2.5">
-                <span className={`text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 ${acc.textDark}`}>
+                <span className={`text-sm font-black flex items-center gap-1.5 ${acc.textDark}`}>
                   <Layers className="w-3.5 h-3.5" />
                   {t.reader.sourcesCovering.replace('{count}', String(story.sourcesCount))}
                 </span>
-                <span className="text-[10px] font-mono text-neutral-400">
+                <span className="text-sm text-neutral-400">
                   {t.reader.switchSource}
                 </span>
               </div>
@@ -597,7 +631,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                     <button
                       key={`${src.sourceId}-${idx}`}
                       onClick={() => handleSelectSource(idx)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-control text-sm font-bold transition-all flex items-center gap-1.5 border cursor-pointer ${
                         isActive
                           ? `${acc.bg} text-black border-transparent shadow-sm font-black scale-105`
                           : theme === 'dark'
@@ -606,7 +640,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                       }`}
                     >
                       <span>{src.sourceName}</span>
-                      <span className="text-[10px] opacity-70">
+                      <span className="text-sm opacity-70">
                         {new Date(src.pubDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </button>
@@ -618,7 +652,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
           {/* Article Image Banner */}
           {!isFocusMode && displayImage && (
-            <div className={`w-full aspect-video rounded-2xl overflow-hidden ${
+            <div className={`w-full aspect-video rounded-card overflow-hidden ${
               theme === 'dark' ? 'bg-neutral-950 border-neutral-800' : 'bg-neutral-200 border-neutral-300'
             } border`}>
               <SafeImage
@@ -636,7 +670,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
               {displayTitle}
             </h2>
             {displayAuthor && (
-              <p className="text-xs text-neutral-400 font-mono">
+              <p className="text-sm text-neutral-400">
                 {t.reader.by} {displayAuthor}
               </p>
             )}
@@ -650,7 +684,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
             {/* Audio TTS Button */}
             <button
               onClick={handleToggleTts}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-control text-sm font-black border transition-all cursor-pointer ${
                 isPlayingTts
                   ? `${acc.bg} text-black ${acc.border} animate-pulse`
                   : theme === 'dark'
@@ -666,7 +700,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
             <button
               onClick={handleGenerateAiSummary}
               disabled={isGeneratingAi}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider ${acc.bg} text-black ${acc.bgHover} transition-all cursor-pointer`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-control text-sm font-black ${acc.bg} text-black ${acc.bgHover} transition-all cursor-pointer`}
             >
               <Sparkles className={`w-4 h-4 ${isGeneratingAi ? 'animate-spin' : ''}`} />
               <span>
@@ -682,7 +716,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
             <button
               onClick={handleTranslate}
               disabled={isTranslating}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-control text-sm font-black border transition-all cursor-pointer ${
                 theme === 'dark'
                   ? 'bg-neutral-800 border-neutral-700 hover:bg-neutral-700 text-neutral-200'
                   : 'bg-neutral-100 border-neutral-300 hover:bg-neutral-200 text-neutral-800'
@@ -695,10 +729,10 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
           {/* AI Generated Summary Box */}
           {aiSummary && (
-            <div className={`p-4 rounded-2xl border text-xs leading-relaxed ${
+            <div className={`p-4 rounded-card border text-sm leading-relaxed ${
               theme === 'dark' ? `${acc.bgLight} ${acc.borderLight} text-neutral-200` : `${acc.bgLight} ${acc.borderLight} text-neutral-900`
             }`}>
-              <div className={`flex items-center gap-2 font-black uppercase ${acc.textDark} mb-2 tracking-wider`}>
+              <div className={`flex items-center gap-2 font-black ${acc.textDark} mb-2`}>
                 <Sparkles className="w-4 h-4" />
                 <span>{t.reader.aiSummaryTitle}:</span>
               </div>
@@ -708,10 +742,10 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
           {/* Translation Box */}
           {translatedText && (
-            <div className={`p-4 rounded-2xl border text-xs leading-relaxed ${
+            <div className={`p-4 rounded-card border text-sm leading-relaxed ${
               theme === 'dark' ? 'border-neutral-700 bg-neutral-800/80 text-neutral-200' : 'border-neutral-200 bg-neutral-100 text-neutral-900'
             }`}>
-              <div className={`font-black uppercase ${acc.textDark} mb-2 tracking-wider`}>
+              <div className={`font-black ${acc.textDark} mb-2`}>
                 {t.reader.translate}:
               </div>
               <div className="whitespace-pre-wrap leading-relaxed">{translatedText}</div>
@@ -719,13 +753,13 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
           )}
 
           {/* Reader View Mode Switcher (Full Article vs RSS Summary) */}
-          <div className={`flex flex-wrap items-center justify-between gap-2 p-1.5 rounded-2xl border ${
+          <div className={`flex flex-wrap items-center justify-between gap-2 p-1.5 rounded-card border ${
             theme === 'dark' ? 'bg-neutral-950/60 border-neutral-800' : 'bg-neutral-100 border-neutral-200'
           }`}>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => handleToggleViewMode('full')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-control text-sm font-bold transition-all cursor-pointer ${
                   viewMode === 'full'
                     ? `${acc.bg} text-black font-black shadow-sm`
                     : theme === 'dark'
@@ -740,7 +774,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
               <button
                 onClick={() => handleToggleViewMode('snippet')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-control text-sm font-bold transition-all cursor-pointer ${
                   viewMode === 'snippet'
                     ? `${acc.bg} text-black font-black shadow-sm`
                     : theme === 'dark'
@@ -754,12 +788,11 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
             </div>
 
             {viewMode === 'full' && extractedArticle && !isExtracting && (
-              <div className="flex items-center gap-2 text-[10px] font-mono text-neutral-400 px-2 hidden sm:flex">
+              <div className="flex items-center gap-2 text-sm text-neutral-400 px-2 hidden sm:flex">
                 <span className="flex items-center gap-1">
                   <Clock className="w-3 h-3 text-neutral-500" />
                   {t.reader.readingTime.replace('{min}', String(extractedArticle.readingTimeMinutes))}
                 </span>
-                <span>•</span>
                 <span>{t.reader.wordsCount.replace('{count}', String(extractedArticle.wordCount))}</span>
               </div>
             )}
@@ -771,41 +804,41 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
               {/* Extraction Loading Skeleton */}
               {isExtracting && (
                 <div className="space-y-4 py-3 animate-pulse">
-                  <div className="flex items-center gap-2 text-xs font-mono text-amber-400/90 bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-xl">
+                  <div className="flex items-center gap-2 text-sm text-amber-400/90 bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-control">
                     <RefreshCw className="w-4 h-4 animate-spin text-amber-400 shrink-0" />
                     <span>{t.reader.loadingArticle}</span>
-                    <span className="text-[10px] text-neutral-400 ml-auto hidden sm:inline">{t.reader.cleanArticleDesc}</span>
+                    <span className="text-sm text-neutral-400 ml-auto hidden sm:inline">{t.reader.cleanArticleDesc}</span>
                   </div>
-                  <div className={`h-4 rounded-lg w-full ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
-                  <div className={`h-4 rounded-lg w-11/12 ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
-                  <div className={`h-4 rounded-lg w-4/5 ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
-                  <div className={`h-4 rounded-lg w-full mt-4 ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
-                  <div className={`h-4 rounded-lg w-10/12 ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
-                  <div className={`h-4 rounded-lg w-3/4 ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
+                  <div className={`h-4 rounded-chip w-full ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
+                  <div className={`h-4 rounded-chip w-11/12 ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
+                  <div className={`h-4 rounded-chip w-4/5 ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
+                  <div className={`h-4 rounded-chip w-full mt-4 ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
+                  <div className={`h-4 rounded-chip w-10/12 ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
+                  <div className={`h-4 rounded-chip w-3/4 ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
                 </div>
               )}
 
               {/* Extraction Error Notice with Snippet Fallback */}
               {!isExtracting && extractionError && (
-                <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-neutral-200 space-y-3">
+                <div className="p-4 rounded-card border border-amber-500/30 bg-amber-500/10 text-neutral-200 space-y-3">
                   <div className="flex items-start gap-2.5">
                     <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                    <div className="text-xs space-y-1">
+                    <div className="text-sm space-y-1">
                       <p className="font-bold text-amber-300">{t.reader.extractionFailed}</p>
-                      <p className="text-neutral-300 leading-relaxed text-[11px]">{t.reader.extractionFailedDesc}</p>
+                      <p className="text-neutral-300 leading-relaxed text-sm">{t.reader.extractionFailedDesc}</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
                       onClick={() => displayLink && handleToggleViewMode('full')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold ${acc.bg} text-black hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer`}
+                      className={`px-3 py-1.5 rounded-control text-sm font-bold ${acc.bg} text-black hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer`}
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>{t.reader.retry}</span>
                     </button>
                     <button
                       onClick={() => setViewMode('snippet')}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-control text-sm font-bold border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition-colors cursor-pointer"
                     >
                       {t.reader.rssSnippet}
                     </button>
@@ -824,7 +857,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                 <div
                   className={`prose max-w-none ${getFontSizeClass()} ${getFontFamilyClass()} ${
                     theme === 'dark' ? 'prose-invert text-neutral-200' : 'text-neutral-800'
-                  } prose-p:my-4 prose-p:leading-relaxed prose-headings:font-black prose-headings:my-4 prose-a:text-amber-400 prose-a:underline hover:prose-a:text-amber-300 prose-img:rounded-2xl prose-img:shadow-xl prose-img:my-6 prose-img:max-h-[520px] prose-img:object-cover prose-img:mx-auto prose-blockquote:pl-0 prose-blockquote:italic prose-blockquote:my-5 prose-hr:border-neutral-800`}
+                  } prose-p:my-4 prose-p:leading-relaxed prose-headings:font-black prose-headings:my-4 prose-a:text-amber-400 prose-a:underline hover:prose-a:text-amber-300 prose-img:rounded-card prose-img:shadow-xl prose-img:my-6 prose-img:max-h-[520px] prose-img:object-cover prose-img:mx-auto prose-blockquote:pl-0 prose-blockquote:italic prose-blockquote:my-5 prose-hr:border-neutral-800`}
                   dangerouslySetInnerHTML={{ __html: extractedArticle.contentHtml }}
                 />
               )}
@@ -839,23 +872,27 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
           )}
 
           {/* Swipe Navigation Hint */}
-          <div className="pt-2 text-center text-[10px] font-mono text-neutral-500 select-none">
+          <div className="pt-2 text-center text-sm text-neutral-500 select-none">
             {t.reader.swipeHint}
           </div>
 
           {/* Source Link CTA Button */}
           <div className="pt-2">
             <a
-              href={displayLink}
+              href={safeDisplayLink ?? undefined}
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => {
+                if (!safeDisplayLink) {
+                  e.preventDefault();
+                  return;
+                }
                 if (isNativePlatform()) {
                   e.preventDefault();
-                  window.open(article.link, '_system');
+                  window.open(safeDisplayLink, '_system');
                 }
               }}
-              className={`w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl font-black uppercase tracking-wider text-xs ${acc.bg} ${acc.bgHover} text-black shadow-xl transition-all`}
+              className={`w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-card font-black text-sm ${acc.bg} ${acc.bgHover} text-black shadow-xl transition-all`}
             >
               <span>{t.reader.openOriginal} ({displaySourceName})</span>
               <ExternalLink className="w-4 h-4" />

@@ -2,7 +2,7 @@
 
 CyberKiwi is a cybersecurity news intelligence client. It aggregates security news feeds, groups duplicate coverage into stories, and offers reader mode and AI briefings. It runs as a web app, an Electron desktop app, a Tauri desktop build, and Capacitor Android and iOS apps.
 
-> **Status: pre-beta.** The current build is a local reader backed by a small Express server. Centralized ingestion, accounts and grounded AI chat are planned, not implemented. See [`CYBERKIWI_PRODUCT_DEVELOPMENT_PLAN.md`](../CYBERKIWI_PRODUCT_DEVELOPMENT_PLAN.md).
+> **Status: pre-beta.** The current build uses a server-side ingestion worker and a read-only stories API. Accounts and grounded AI chat remain planned. See [`CYBERKIWI_PRODUCT_DEVELOPMENT_PLAN.md`](../CYBERKIWI_PRODUCT_DEVELOPMENT_PLAN.md).
 
 ## Features
 
@@ -26,11 +26,17 @@ Without an AI key, reading, feeds and reader mode work normally. AI features sho
 
 ## Configuration
 
-Copy `.env.example` to `.env` (or `.env.local`) and set values as needed:
+Copy `.env.example` to `.env` and set values as needed:
+
+Use `.env` for shared defaults and `.env.local` for git-ignored local overrides. Real process environment variables take priority over both files. The ingestion worker and catalog checker load both files in that order.
 
 | Variable | Purpose |
 |---|---|
 | `GEMINI_API_KEY` | Server-side Google Gemini key. Never sent to the browser. |
+| `NVD_API_KEY` | Optional NVD API key used only by the server-side CVE ingestion adapter. |
+| `VITE_CYBERKIWI_API_BASE_URL` | API origin embedded into web and native builds. Required for release targets. |
+| `WORKER_INTERVAL_MS` | Continuous worker interval in milliseconds (default `300000`). |
+| `WORKER_CONCURRENCY` | Maximum parallel feed fetches (default `4`). |
 | `PORT` | Server port (default `3000`). |
 | `ALLOWED_ORIGIN` | Allowed CORS origin in production. |
 | `TRUST_PROXY_HOPS` | Number of trusted reverse proxies in front of the server (default `0`). Set only when a proxy is in front. |
@@ -41,9 +47,12 @@ Copy `.env.example` to `.env` (or `.env.local`) and set values as needed:
 |---|---|
 | `npm run dev` | Development server (Vite + API). |
 | `npm run lint` | Type check (`tsc --noEmit`). |
-| `npm test` | Unit tests: clustering, OPML, readability, outbound network safety. |
+| `npm test` | Unit tests for clustering, feeds, API contracts, environment loading and category migration. |
 | `npm run build` | Production web build and server bundle. |
 | `npm run start` | Run the built server (production mode). |
+| `npm run worker:once` | Fetch one due-feed ingestion cycle. |
+| `npm run worker:ingest` | Run the ingestion scheduler continuously. |
+| `npm run catalog:check` | Check catalog URLs without writing to the database. |
 | `npm run desktop` | Build and launch the Electron app. |
 | `npm run build:win` / `build:linux` | Electron installers. |
 | `npm run desktop:tauri` / `build:tauri` | Tauri desktop (requires Rust). |
@@ -55,6 +64,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for platform details.
 ## Security
 
 - The browser never holds an AI key. AI calls go through the CyberKiwi server.
+- The browser never holds the NVD API key. The worker sends it only as the NVD `apiKey` request header.
 - Outbound fetches (feeds, validation, article extraction) resolve DNS first and refuse private, loopback, link-local and reserved addresses. Redirects are re-validated at every hop.
 - Response sizes are capped, and API requests are rate limited.
 - In production the server binds to `127.0.0.1` and only accepts the configured origin.

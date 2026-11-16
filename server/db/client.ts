@@ -14,7 +14,28 @@ export function databaseUrl(): string {
   return process.env.DATABASE_URL || DEFAULT_DATABASE_URL;
 }
 
+const LOOPBACK_DB_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+/**
+ * A database on another host must use TLS. node-postgres turns TLS on only when the URL asks for it,
+ * so a remote URL without sslmode would send credentials and data in cleartext (report F36).
+ */
+export function assertDatabaseTransport(url: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error('DATABASE_URL is not a valid URL');
+  }
+  if (LOOPBACK_DB_HOSTS.has(parsed.hostname)) return;
+  const mode = parsed.searchParams.get('sslmode') ?? '';
+  if (!['require', 'verify-ca', 'verify-full'].includes(mode)) {
+    throw new Error('Remote DATABASE_URL must set sslmode=require (or verify-ca / verify-full)');
+  }
+}
+
 export function createPrisma(url: string = databaseUrl()): PrismaClient {
+  assertDatabaseTransport(url);
   return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 }
 

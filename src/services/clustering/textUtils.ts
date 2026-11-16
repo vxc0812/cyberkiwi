@@ -155,7 +155,7 @@ export function cleanHeadline(rawTitle: string): string {
   title = title.replace(prefixRegex, '');
 
   // Common trailing source mentions: e.g. " - Reuters", " | The Verge", " - TechCrunch", " - G1"
-  const suffixRegex = /\s*(?:[-–—|•·]\s*(?:reuters|the\s+verge|techcrunch|g1|folha|uol|cnn(?:\s+brasil)?|bbc(?:\s+news)?|guardian|wired|bloomberg|forbes|ap\s+news|associated\s+press|ign|engadget|the\s+guardian|elpais|estadao|poder360|metropoles|canaltech|gizmodo|macrumors|arstechnica|tecmundo|olhar\s+digital))\s*$/i;
+  const suffixRegex = /(?:[-–—|•·]\s*(?:reuters|the\s+verge|techcrunch|g1|folha|uol|cnn(?:\s+brasil)?|bbc(?:\s+news)?|guardian|wired|bloomberg|forbes|ap\s+news|associated\s+press|ign|engadget|the\s+guardian|elpais|estadao|poder360|metropoles|canaltech|gizmodo|macrumors|arstechnica|tecmundo|olhar\s+digital))\s*$/i;
   title = title.replace(suffixRegex, '');
 
   return title.trim();

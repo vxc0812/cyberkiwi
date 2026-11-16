@@ -5,11 +5,11 @@
  * add a second fetch implementation here: the SSRF, redirect and size protections
  * live only in that shared path.
  */
-import Parser from 'rss-parser';
+import { parseFeedBounded } from '../feedParser';
 import { safeFetchText } from '../netSafety';
 import type { RawFeedItem } from './contract';
 import { adapterFor, feedPolicyFor, feedTooLargeMessage } from './catalogPolicy';
-import { NVD_MAX_PAGES, NVD_PAGE_DELAY_MS, NVD_PAGE_SIZE, NVD_TIMEOUT_MS, nvdRequestUrl, parseNvdResponse } from './adapters/nvd';
+import { NVD_MAX_PAGES, NVD_PAGE_DELAY_MS, NVD_PAGE_SIZE, NVD_TIMEOUT_MS, nvdRequestHeaders, nvdRequestUrl, parseNvdResponse } from './adapters/nvd';
 
 export const FEED_FETCH_TIMEOUT_MS = 8000;
 export { DEFAULT_FEED_MAX_BYTES as FEED_MAX_BYTES } from './catalogPolicy';
@@ -24,9 +24,15 @@ export interface ConditionalHeaders {
 }
 
 /** Conditional GET. Throws on SSRF violations, timeouts, oversize bodies and non-2xx responses. */
-export async function fetchFeedXml(url: string, conditional: ConditionalHeaders = {}, timeoutMs: number = FEED_FETCH_TIMEOUT_MS): Promise<FeedFetchResult> {
+export async function fetchFeedXml(
+  url: string,
+  conditional: ConditionalHeaders = {},
+  timeoutMs: number = FEED_FETCH_TIMEOUT_MS,
+  extraHeaders: Record<string, string> = {},
+): Promise<FeedFetchResult> {
   const headers: Record<string, string> = {
     Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5',
+    ...extraHeaders,
   };
   if (conditional.etag) headers['If-None-Match'] = conditional.etag;
   if (conditional.lastModified) headers['If-Modified-Since'] = conditional.lastModified;
@@ -58,27 +64,19 @@ export async function fetchFeedXml(url: string, conditional: ConditionalHeaders 
   };
 }
 
-const parser = new Parser({
-  timeout: FEED_FETCH_TIMEOUT_MS,
-  customFields: {
-    item: [
-      ['media:content', 'mediaContent', { keepArray: true }],
-      ['media:thumbnail', 'mediaThumbnail', { keepArray: true }],
-      ['enclosure', 'enclosure', { keepArray: true }],
-    ],
-  },
-});
-
-/** Parses RSS or Atom XML into raw items. Throws on malformed documents. */
+/**
+ * Parses RSS or Atom XML into raw items with the bounded parser (server/feedParser.ts). Throws
+ * FeedParseError (errorCode PARSE_ERROR) on malformed or entity-declaring documents.
+ */
 export async function parseFeedXml(xml: string): Promise<{ title: string | null; items: RawFeedItem[] }> {
-  const feed = await parser.parseString(xml.trim().replace(/^﻿/, ''));
-  const items: RawFeedItem[] = (feed.items ?? []).map((item: any) => ({
-    guid: item.guid ?? item.id,
+  const feed = parseFeedBounded(xml.trim().replace(/^﻿/, ''));
+  const items: RawFeedItem[] = feed.items.map((item) => ({
+    guid: item.guid,
     link: item.link,
     title: item.title,
     contentSnippet: item.contentSnippet,
     summary: item.summary,
-    description: item.content,
+    description: item.content ?? item.description,
     creator: item.creator ?? item.author,
     isoDate: item.isoDate,
     pubDate: item.pubDate,
@@ -133,7 +131,7 @@ async function fetchNvdWindow(since: Date | null, now: Date): Promise<FeedFetchR
   let total = Number.POSITIVE_INFINITY;
   for (let page = 0; page < NVD_MAX_PAGES && startIndex < total; page++) {
     if (page > 0) await new Promise((resolve) => setTimeout(resolve, NVD_PAGE_DELAY_MS));
-    const res = await fetchFeedXml(nvdRequestUrl(since, now, startIndex), {}, NVD_TIMEOUT_MS);
+    const res = await fetchFeedXml(nvdRequestUrl(since, now, startIndex), {}, NVD_TIMEOUT_MS, nvdRequestHeaders());
     if (res.kind !== 'ok') return res;
     let json: any;
     try {

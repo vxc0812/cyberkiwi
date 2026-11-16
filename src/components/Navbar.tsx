@@ -181,31 +181,32 @@ export const Navbar: React.FC<NavbarProps> = ({
           
           {/* Brand Logo */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className={`flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${acc.bg} text-black shadow-md font-black`}>
+            <div className={`flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-control ${acc.bg} text-black shadow-md font-black`}>
               <Rss className="w-4 h-4 sm:w-5 sm:h-5 animate-pulse" />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className={`font-black text-base sm:text-xl tracking-tight uppercase flex items-center ${
+              <span className={`font-black text-base sm:text-xl tracking-tight flex items-center ${
                 settings.theme === 'dark' ? 'text-neutral-100' : 'text-neutral-900'
               }`}>
                 CYBER<span className={`${settings.theme === 'dark' ? 'text-amber-400' : 'text-amber-600'} ml-1`}>KIWI</span>
               </span>
-              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 hidden xs:inline-block">
+              <span className="text-sm font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 hidden xs:inline-block">
                 v0.2.0
               </span>
             </div>
           </div>
 
           {/* Desktop Search Bar */}
-          <div className="hidden md:flex flex-1 max-w-xs md:max-w-sm lg:max-w-md relative">
+          <div className="hidden md:flex flex-1 max-w-xs md:max-w-sm lg:max-w-xs xl:max-w-md relative">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
             <input
               type="text"
               data-search-input="true"
+              aria-label={t.nav.searchPlaceholder}
               value={searchQuery ?? ''}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={`${t.nav.searchPlaceholder} (Ctrl+F)`}
-              className={`w-full pl-9 pr-8 py-1.5 text-xs font-medium rounded-xl border transition-all outline-none ${
+              className={`w-full pl-9 pr-8 py-1.5 text-sm font-medium rounded-control border transition-all ${
                 settings.theme === 'dark'
                   ? 'bg-neutral-900/90 border-neutral-800 text-neutral-100 placeholder-neutral-500 focus:border-amber-500/50'
                   : 'bg-neutral-100 border-neutral-300 text-neutral-900 placeholder-neutral-400 focus:border-amber-500/50'
@@ -214,7 +215,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             {searchQuery && (
               <button
                 onClick={() => onSearchChange('')}
-                className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold transition-colors cursor-pointer ${
+                aria-label={t.nav.clearSearch}
+                className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-bold transition-colors cursor-pointer ${
                   settings.theme === 'dark' ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-neutral-900'
                 }`}
               >
@@ -223,15 +225,147 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {/* Desktop Category Tabs */}
-          <nav aria-label="Security topics" className="hidden lg:flex items-center gap-4 min-w-0">
+          {/* Right: Actions */}
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+
+            {/* Refresh Button */}
+            <button
+              onClick={onRefreshAll}
+              disabled={isRefreshing}
+              aria-label={t.nav.refresh}
+              title={`${t.nav.autoRefreshIn} ${countdown}s. ${t.nav.refresh} (F5 / Ctrl+R)`}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-card text-sm font-bold border transition-all ${
+                isRefreshing
+                  ? `${acc.bgLight} ${acc.borderLight} ${acc.textDark}`
+                  : settings.theme === 'dark'
+                  ? 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:border-neutral-600'
+                  : 'bg-neutral-100 border-neutral-300 text-neutral-700 hover:border-neutral-400'
+              }`}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? `animate-spin ${acc.text}` : ''}`} />
+              <span className="text-sm">{isRefreshing ? '...' : `${countdown}s`}</span>
+            </button>
+
+            {/* AI Curator Button */}
+            <button
+              onClick={onOpenAICurator}
+              aria-label={t.nav.aiCurator}
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-card text-sm font-black bg-gradient-to-r ${acc.gradientFrom} ${acc.gradientTo} text-black shadow-md transition-all`}
+              title={t.nav.aiCurator}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">{t.nav.aiCurator}</span>
+            </button>
+
+            {/* Add Dynamic Block Button */}
+            <button
+              onClick={onOpenCreateBlock}
+              aria-label={t.nav.newBlock}
+              className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-card text-sm font-black ${acc.bg} ${acc.bgHover} text-black transition-all shadow-md`}
+              title={`${t.nav.newBlock} (Ctrl+N)`}
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[3]" />
+              <span className="hidden xl:inline">{t.nav.newBlock}</span>
+            </button>
+
+            {/* Feeds Manager */}
+            <button
+              onClick={onOpenManageFeeds}
+              aria-label={t.nav.manageFeeds}
+              title={t.nav.manageFeeds}
+              className={`hidden sm:block p-2 rounded-card border transition-all ${
+                settings.theme === 'dark'
+                  ? 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:bg-neutral-800'
+                  : 'bg-neutral-100 border-neutral-300 text-neutral-700 hover:bg-neutral-200'
+              }`}
+            >
+              <ListPlus className="w-4 h-4" />
+            </button>
+
+            {/* Bookmarks Quick Toggle */}
+            <button
+              onClick={onToggleBookmarks}
+              aria-label={`${t.nav.bookmarks}${showBookmarksOnly ? ' (active)' : ''}`}
+              aria-pressed={showBookmarksOnly}
+              title={`${t.nav.bookmarks} (Ctrl+B)`}
+              className={`relative hidden sm:block p-2 rounded-card border transition-all ${
+                showBookmarksOnly
+                  ? `${acc.bgLight} ${acc.borderLight} ${acc.textDark}`
+                  : settings.theme === 'dark'
+                  ? 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:bg-neutral-800'
+                  : 'bg-neutral-100 border-neutral-300 text-neutral-700 hover:bg-neutral-200'
+              }`}
+            >
+              <Bookmark className={`w-4 h-4 ${showBookmarksOnly ? acc.fill : ''}`} />
+              {bookmarkCount > 0 && (
+                <span className={`absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full ${acc.bg} text-sm font-black text-black`}>
+                  {bookmarkCount}
+                </span>
+              )}
+            </button>
+
+            {/* Quick Language Switcher */}
+            <button
+              onClick={() => {
+                const nextLang = settings.language === 'pt' ? 'en' : 'pt';
+                onUpdateSettings({ ...settings, language: nextLang });
+              }}
+              title={settings.language === 'pt' ? 'Mudar idioma para Inglês' : 'Mudar idioma para Português (Brasil)'}
+              className={`hidden sm:flex px-2.5 py-1.5 rounded-card border text-sm font-bold transition-all cursor-pointer items-center gap-1 ${
+                settings.theme === 'dark'
+                  ? 'bg-neutral-900 border-neutral-800 text-amber-400 hover:bg-neutral-800 hover:border-amber-500/50'
+                  : 'bg-neutral-100 border-neutral-300 text-amber-700 hover:bg-neutral-200 hover:border-amber-500/50'
+              }`}
+            >
+              <span>{settings.language === 'pt' ? '🇧🇷 PT' : '🇺🇸 EN'}</span>
+            </button>
+
+            {/* Settings */}
+            <button
+              onClick={onOpenSettings}
+              aria-label={t.nav.settings}
+              title={`${t.nav.settings} (Ctrl+,)`}
+              className={`p-2 rounded-card border transition-all ${
+                settings.theme === 'dark'
+                  ? 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:bg-neutral-800'
+                  : 'bg-neutral-100 border-neutral-300 text-neutral-700 hover:bg-neutral-200'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            {/* Mobile Menu Toggle */}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? t.nav.closeMenu : t.nav.openMenu}
+              aria-expanded={mobileMenuOpen}
+              className={`p-2 rounded-card border lg:hidden transition-colors ${
+                settings.theme === 'dark'
+                  ? 'border-neutral-800 bg-neutral-900 text-neutral-300'
+                  : 'border-neutral-300 bg-neutral-100 text-neutral-700'
+              }`}
+              title="Menu"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop Category Tabs */}
+        <nav
+          aria-label="Security topics"
+          className={`relative hidden lg:flex min-w-0 items-center gap-4 overflow-x-auto no-scrollbar border-t py-2 ${
+            settings.theme === 'dark' ? 'border-neutral-800/40' : 'border-neutral-200'
+          }`}
+        >
+          <div className="flex min-w-max items-center gap-4 px-1">
             {categoryTabs.map((tab) => {
               const isActive = selectedCategory === tab.id;
               return (
                 <button
                   key={tab.id}
                   onClick={() => onSelectCategory && onSelectCategory(tab.id)}
-                  className={`relative py-1 text-xs font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`relative py-1 text-sm font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'text-amber-400'
                       : settings.theme === 'dark'
@@ -252,145 +386,27 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-haspopup="menu"
               ref={moreTriggerRef}
               onClick={() => setMoreOpen((open) => !open)}
-              className={`relative py-1 text-xs font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${moreOpen ? 'text-amber-400' : settings.theme === 'dark' ? 'text-neutral-400 hover:text-neutral-200' : 'text-neutral-500 hover:text-neutral-900'}`}
+              className={`relative py-1 text-sm font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${moreOpen ? 'text-amber-400' : settings.theme === 'dark' ? 'text-neutral-400 hover:text-neutral-200' : 'text-neutral-500 hover:text-neutral-900'}`}
             >
               More
             </button>
-            {moreOpen && (
-              <div ref={moreMenuRef} role="menu" className={`absolute top-12 right-28 z-50 min-w-36 rounded-xl border p-1 shadow-xl ${settings.theme === 'dark' ? 'border-neutral-700 bg-neutral-900 text-neutral-100' : 'border-neutral-200 bg-white text-neutral-900'}`}>
-                {moreTopics.map((topic) => (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    key={topic.id}
-                    onClick={() => { onSelectCategory?.(topic.id); setMoreOpen(false); moreTriggerRef.current?.focus(); }}
-                    className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-amber-500/10"
-                  >
-                    {topic.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </nav>
-
-          {/* Right: Actions */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-
-            {/* Refresh Button */}
-            <button
-              onClick={onRefreshAll}
-              disabled={isRefreshing}
-              title={`${t.nav.autoRefreshIn} ${countdown}s. ${t.nav.refresh} (F5 / Ctrl+R)`}
-              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl text-xs font-mono font-bold border transition-all ${
-                isRefreshing
-                  ? `${acc.bgLight} ${acc.borderLight} ${acc.textDark}`
-                  : settings.theme === 'dark'
-                  ? 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:border-neutral-600'
-                  : 'bg-neutral-100 border-neutral-300 text-neutral-700 hover:border-neutral-400'
-              }`}
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? `animate-spin ${acc.text}` : ''}`} />
-              <span className="text-[11px]">{isRefreshing ? '...' : `${countdown}s`}</span>
-            </button>
-
-            {/* AI Curator Button */}
-            <button
-              onClick={onOpenAICurator}
-              className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-black uppercase tracking-wider bg-gradient-to-r ${acc.gradientFrom} ${acc.gradientTo} text-black shadow-md transition-all`}
-              title={t.nav.aiCurator}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">{t.nav.aiCurator}</span>
-            </button>
-
-            {/* Add Dynamic Block Button */}
-            <button
-              onClick={onOpenCreateBlock}
-              className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-2xl text-xs font-black uppercase tracking-wider ${acc.bg} ${acc.bgHover} text-black transition-all shadow-md`}
-              title={`${t.nav.newBlock} (Ctrl+N)`}
-            >
-              <Plus className="w-3.5 h-3.5 stroke-[3]" />
-              <span className="hidden sm:inline">{t.nav.newBlock}</span>
-            </button>
-
-            {/* Feeds Manager */}
-            <button
-              onClick={onOpenManageFeeds}
-              title={t.nav.manageFeeds}
-              className={`p-2 rounded-2xl border transition-all ${
-                settings.theme === 'dark'
-                  ? 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:bg-neutral-800'
-                  : 'bg-neutral-100 border-neutral-300 text-neutral-700 hover:bg-neutral-200'
-              }`}
-            >
-              <ListPlus className="w-4 h-4" />
-            </button>
-
-            {/* Bookmarks Quick Toggle */}
-            <button
-              onClick={onToggleBookmarks}
-              aria-label={`${t.nav.bookmarks}${showBookmarksOnly ? ' (active)' : ''}`}
-              aria-pressed={showBookmarksOnly}
-              title={`${t.nav.bookmarks} (Ctrl+B)`}
-              className={`relative p-2 rounded-2xl border transition-all ${
-                showBookmarksOnly
-                  ? `${acc.bgLight} ${acc.borderLight} ${acc.textDark}`
-                  : settings.theme === 'dark'
-                  ? 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:bg-neutral-800'
-                  : 'bg-neutral-100 border-neutral-300 text-neutral-700 hover:bg-neutral-200'
-              }`}
-            >
-              <Bookmark className={`w-4 h-4 ${showBookmarksOnly ? acc.fill : ''}`} />
-              {bookmarkCount > 0 && (
-                <span className={`absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full ${acc.bg} text-[9px] font-black text-black`}>
-                  {bookmarkCount}
-                </span>
-              )}
-            </button>
-
-            {/* Quick Language Switcher */}
-            <button
-              onClick={() => {
-                const nextLang = settings.language === 'pt' ? 'en' : 'pt';
-                onUpdateSettings({ ...settings, language: nextLang });
-              }}
-              title={settings.language === 'pt' ? 'Mudar idioma para Inglês' : 'Mudar idioma para Português (Brasil)'}
-              className={`px-2.5 py-1.5 rounded-2xl border text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                settings.theme === 'dark'
-                  ? 'bg-neutral-900 border-neutral-800 text-amber-400 hover:bg-neutral-800 hover:border-amber-500/50'
-                  : 'bg-neutral-100 border-neutral-300 text-amber-700 hover:bg-neutral-200 hover:border-amber-500/50'
-              }`}
-            >
-              <span>{settings.language === 'pt' ? '🇧🇷 PT' : '🇺🇸 EN'}</span>
-            </button>
-
-            {/* Settings */}
-            <button
-              onClick={onOpenSettings}
-              title={`${t.nav.settings} (Ctrl+,)`}
-              className={`p-2 rounded-2xl border transition-all ${
-                settings.theme === 'dark'
-                  ? 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:bg-neutral-800'
-                  : 'bg-neutral-100 border-neutral-300 text-neutral-700 hover:bg-neutral-200'
-              }`}
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-
-            {/* Mobile Menu Toggle */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className={`p-2 rounded-2xl border lg:hidden transition-colors ${
-                settings.theme === 'dark'
-                  ? 'border-neutral-800 bg-neutral-900 text-neutral-300'
-                  : 'border-neutral-300 bg-neutral-100 text-neutral-700'
-              }`}
-              title="Menu"
-            >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-            </button>
           </div>
-        </div>
+          {moreOpen && (
+            <div ref={moreMenuRef} role="menu" className={`absolute right-1 top-11 z-50 min-w-36 rounded-control border p-1 shadow-xl ${settings.theme === 'dark' ? 'border-neutral-700 bg-neutral-900 text-neutral-100' : 'border-neutral-200 bg-white text-neutral-900'}`}>
+              {moreTopics.map((topic) => (
+                <button
+                  type="button"
+                  role="menuitem"
+                  key={topic.id}
+                  onClick={() => { onSelectCategory?.(topic.id); setMoreOpen(false); moreTriggerRef.current?.focus(); }}
+                  className="w-full rounded-chip px-3 py-2 text-left text-sm font-semibold hover:bg-amber-500/10"
+                >
+                  {topic.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </nav>
 
         {/* Mobile Horizontal Category Pills Bar */}
         <div aria-label="Security topics" className={`flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar stories-scroll-container py-2 border-t ${
@@ -402,7 +418,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 key={tab.id}
                 onClick={() => onSelectCategory && onSelectCategory(tab.id)}
-                className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                className={`px-3 py-1 rounded-control text-sm font-bold whitespace-nowrap transition-all ${
                   isActive
                     ? 'bg-amber-500 text-black shadow-sm'
                     : settings.theme === 'dark'
@@ -418,7 +434,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((open) => !open)}
-            className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap border ${moreOpen ? 'bg-amber-500 text-black border-amber-500' : settings.theme === 'dark' ? 'bg-neutral-900/90 text-neutral-300 border-neutral-800/80' : 'bg-neutral-200/90 text-neutral-700 border-neutral-300/80'}`}
+            className={`px-3 py-1 rounded-control text-sm font-bold whitespace-nowrap border ${moreOpen ? 'bg-amber-500 text-black border-amber-500' : settings.theme === 'dark' ? 'bg-neutral-900/90 text-neutral-300 border-neutral-800/80' : 'bg-neutral-200/90 text-neutral-700 border-neutral-300/80'}`}
           >
             More
           </button>
@@ -432,7 +448,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 key={topic.id}
                 onClick={() => { onSelectCategory?.(topic.id); setMoreOpen(false); }}
-                className="rounded-xl border border-amber-500/40 px-3 py-1 text-xs font-semibold whitespace-nowrap hover:bg-amber-500/10"
+                className="rounded-control border border-amber-500/40 px-3 py-1 text-sm font-semibold whitespace-nowrap hover:bg-amber-500/10"
               >
                 {topic.label}
               </button>
@@ -446,10 +462,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
             <input
               type="text"
+              aria-label={t.nav.searchPlaceholder}
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={t.nav.searchPlaceholder}
-              className={`w-full pl-8 pr-7 py-1 text-xs rounded-xl border transition-all outline-none ${
+              className={`w-full pl-8 pr-7 py-1 text-sm rounded-control border transition-all ${
                 settings.theme === 'dark'
                   ? 'bg-neutral-900 border-neutral-800 text-neutral-100 placeholder-neutral-500'
                   : 'bg-neutral-100 border-neutral-200 text-neutral-900 placeholder-neutral-400'
@@ -458,7 +475,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             {searchQuery && (
               <button
                 onClick={() => onSearchChange('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-neutral-400"
+                aria-label={t.nav.clearSearch}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-neutral-400"
               >
                 ✕
               </button>
@@ -468,7 +486,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Mobile Extra Drawer Menu */}
         {mobileMenuOpen && (
-          <div className={`lg:hidden p-3 border-t rounded-b-2xl mb-2 flex flex-wrap gap-2 text-xs transition-all ${
+          <div className={`lg:hidden p-3 border-t rounded-b-2xl mb-2 flex flex-wrap gap-2 text-sm transition-all ${
             settings.theme === 'dark'
               ? 'border-neutral-800 bg-[#0d0e12] text-neutral-100'
               : 'border-neutral-200 bg-neutral-100 text-neutral-900 shadow-md'
@@ -478,7 +496,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onOpenAICurator();
                 setMobileMenuOpen(false);
               }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 text-amber-500 border border-amber-500/40 font-bold cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-control bg-amber-500/20 text-amber-500 border border-amber-500/40 font-bold cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>{t.nav.aiCurator}</span>
@@ -486,10 +504,59 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               onClick={() => {
+                onOpenManageFeeds();
+                setMobileMenuOpen(false);
+              }}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-control border font-bold cursor-pointer ${
+                settings.theme === 'dark'
+                  ? 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:bg-neutral-800'
+                  : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-200'
+              }`}
+            >
+              <ListPlus className="w-3.5 h-3.5" />
+              <span>{t.nav.manageFeeds}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                onToggleBookmarks();
+                setMobileMenuOpen(false);
+              }}
+              aria-pressed={showBookmarksOnly}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-control border font-bold cursor-pointer ${
+                showBookmarksOnly
+                  ? `${acc.bgLight} ${acc.borderLight} ${acc.textDark}`
+                  : settings.theme === 'dark'
+                    ? 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:bg-neutral-800'
+                    : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-200'
+              }`}
+            >
+              <Bookmark className={`w-3.5 h-3.5 ${showBookmarksOnly ? acc.fill : ''}`} />
+              <span>{t.nav.bookmarks}{bookmarkCount > 0 ? ` (${bookmarkCount})` : ''}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                const nextLang = settings.language === 'pt' ? 'en' : 'pt';
+                onUpdateSettings({ ...settings, language: nextLang });
+                setMobileMenuOpen(false);
+              }}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-control border font-bold cursor-pointer ${
+                settings.theme === 'dark'
+                  ? 'bg-neutral-900 text-amber-400 border-neutral-800 hover:bg-neutral-800'
+                  : 'bg-white text-amber-700 border-neutral-300 hover:bg-neutral-200'
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>{settings.language === 'pt' ? 'Português (BR)' : 'English (US)'}</span>
+            </button>
+
+            <button
+              onClick={() => {
                 onOpenGlobalFeeds();
                 setMobileMenuOpen(false);
               }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border font-bold cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-control border font-bold cursor-pointer ${
                 settings.theme === 'dark'
                   ? 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:bg-neutral-800'
                   : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-200'
@@ -504,7 +571,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onToggleArchive();
                 setMobileMenuOpen(false);
               }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border font-bold cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-control border font-bold cursor-pointer ${
                 settings.theme === 'dark'
                   ? 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:bg-neutral-800'
                   : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-200'
@@ -516,7 +583,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               onClick={toggleTheme}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border font-bold cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-control border font-bold cursor-pointer ${
                 settings.theme === 'dark'
                   ? 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:bg-neutral-800'
                   : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-200'

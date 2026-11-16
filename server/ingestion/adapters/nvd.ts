@@ -36,6 +36,15 @@ export function nvdWindow(since: Date | null, now: Date): { start: Date; end: Da
   return { start, end: now };
 }
 
+/**
+ * Request headers for NVD. The key comes only from the server environment (NVD_API_KEY) and is
+ * never logged or returned. Without it, NVD applies its lower unauthenticated limit.
+ */
+export function nvdRequestHeaders(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const key = env.NVD_API_KEY?.trim();
+  return key ? { apiKey: key } : {};
+}
+
 /** The request URL for one incremental pull. */
 export function nvdRequestUrl(since: Date | null, now: Date, startIndex = 0): string {
   const { start, end } = nvdWindow(since, now);

@@ -8,6 +8,7 @@
  * status, the parse result (item count or error), and the last successful fetch recorded in the
  * database. Exits 1 when any enabled source fails, so it can gate a catalog change.
  */
+import './loadEnv';
 import { CYBERSEC_DEFAULT_FEEDS } from '../../src/data/cybersecFeeds';
 import { closePrisma, getPrisma } from '../db/client';
 import { disabledReasonFor, adapterFor } from './catalogPolicy';

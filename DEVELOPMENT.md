@@ -164,7 +164,7 @@ cyberkiwi-client/
 - **Security hardened**: SSRF protection, rate limiting, CORS restrictions
 - Binds to `127.0.0.1` in production, `0.0.0.0` in development
 - Gemini API key from `GEMINI_API_KEY` env var only (never client-side)
-- Endpoints: `/api/rss`, `/api/rss/validate`, `/api/article/extract`, `/api/gemini/*`
+- Endpoints: `/health`, `/api/rss`, `/api/rss/validate`, `/api/article/extract`, `/api/gemini/*`, `/api/v1/stories`, `/api/v1/feeds/health`
 
 ---
 
@@ -177,7 +177,7 @@ malware, news, cloud, iot, appsec, devsecops,
 privacy, crypto, cert, bugbounty, podcasts
 ```
 
-### 10 Default Dynamic Blocks
+### 14 Default Dynamic Blocks
 | Block ID | Title | Category | Layout |
 |----------|-------|----------|--------|
 | breaking-vulns | 🔴 Critical Vulns (24h) | vulnerabilities | hero |
@@ -186,7 +186,11 @@ privacy, crypto, cert, bugbounty, podcasts
 | exploit-dev | 💣 Exploits & PoCs | exploits | list |
 | malware-analysis | 🦠 Malware Campaigns | malware | media-wall |
 | sec-news | 📰 Security Headlines | news | ticker |
-| cloud-iot | ☁️ Cloud & IoT Security | cloud + iot | grid |
+| cloud-security | ☁️ Cloud Security | cloud | grid |
+| iot-security | 📡 IoT Security | iot | grid |
+| appsec | 🛡️ Application Security | appsec | list |
+| devsecops | ⚙️ DevSecOps | devsecops | list |
+| privacy | 🔒 Privacy & Data Protection | privacy | list |
 | cert-alerts | 🇺🇸 CERT/CSIRT Alerts | cert | compact |
 | bug-bounty | 🎁 Bug Bounty Updates | bugbounty | list |
 | podcasts | 🎧 Security Podcasts | podcasts | hero |
@@ -306,8 +310,11 @@ Create `.env` from `.env.example`:
 ```bash
 VITE_APP_VERSION=1.0.0
 GEMINI_API_KEY=your_server_side_key  # Only used by server.ts
+NVD_API_KEY=your_nvd_key  # Optional. Only used by the ingestion worker's NVD adapter
 ALLOWED_ORIGIN=https://cyberkiwi.app  # Production CORS
 ```
+
+Local overrides go in `.env.local` (git-ignored). The ingestion scripts (`worker:once`, `worker:ingest`, `catalog:check`) load `.env` first, then `.env.local`, which overrides it. Real process environment variables (for example CI secrets) take priority over both files.
 
 ---
 
@@ -333,9 +340,11 @@ ALLOWED_ORIGIN=https://cyberkiwi.app  # Production CORS
 ## Next Phase Priorities (Per Product Plan)
 
 ### Phase 1: Centralized Ingestion
-- Database schema (Prisma + PostgreSQL)
-- Server-side feed workers
-- API for articles/stories
+- [x] Database schema (Prisma + PostgreSQL)
+- [x] Server-side feed workers
+- [x] API for articles/stories
+- [x] NVD CVE 2.0 adapter with optional API-key authentication
+- [x] Automated feed scheduling with per-source backoff
 
 ### Phase 2: Accounts & Pre-beta Access
 - Invite-only auth
@@ -384,6 +393,10 @@ npm run db:down        # stop PostgreSQL
 
 Default connection: `postgresql://cyberkiwi:cyberkiwi@localhost:5433/cyberkiwi`. Override with `DATABASE_URL`. Never point the integration tests at a database whose name does not end in `_test`.
 
+`worker:ingest` runs one cycle immediately, then starts a non-overlapping scheduler. Set `WORKER_INTERVAL_MS` to change the scheduler interval and `WORKER_CONCURRENCY` to change the number of feeds processed in parallel. Each feed still uses its own interval and exponential backoff, so a failing source does not block healthy sources. Run `worker:ingest` as a separate supervised process from the API server in production.
+
+Use `worker:once` for a manual refresh, a scheduled job, or a deployment check. The worker stores articles and stories in PostgreSQL. The browser reads those persisted records through `/api/v1`; browser refreshes never fetch publisher feeds directly when `VITE_CYBERKIWI_API_BASE_URL` is configured.
+
 Ingestion rules are in [docs/ingestion-contract.md](docs/ingestion-contract.md). All feed fetching goes through `server/netSafety.ts`.
 
 ---
@@ -417,6 +430,12 @@ The bundled catalog is src/data/cybersecFeeds.ts. Decisions about it (disabled s
     npm run catalog:check    read-only report: HTTP status, parse result, items, last successful fetch
     npm run worker:once      one ingestion cycle
 
-catalog:check exits 1 when an enabled source fails, so it can gate a catalog change. NVD is read through its CVE 2.0 API adapter. NVD answers 503 at times; those runs fail, back off, and resume from the same point. An NVD API key is not used yet, so pacing keeps requests under the unauthenticated limit.
+catalog:check exits 1 when an enabled source fails, so it can gate a catalog change. NVD is read through its CVE 2.0 API adapter. NVD answers 503 at times; those runs fail, back off, and resume from the same point. When `NVD_API_KEY` is set, the adapter sends it as an `apiKey` header. The key is read only on the server and is never logged. Pacing stays in place with or without a key. An invalid key makes NVD reject every request (`Invalid apiKey.`), so the source fails until the key is fixed.
 
 Empty dashboard blocks say why they are empty: no matching stories, no active sources for the topic, or all sources for the topic failing.
+
+The dashboard includes separate blocks for Cloud, IoT, AppSec, DevSecOps and Privacy. Saved pre-beta dashboards migrate the former combined Cloud and IoT block automatically. The current catalog has no active source for Cloud, AppSec, DevSecOps or Privacy, and the IoT source may display a temporary failure state until its next successful fetch. Add only verified replacement URLs in `src/data/cybersecFeeds.ts` and apply them with `npm run db:seed`.
+
+### Responsive navigation and dialog accessibility
+
+The navbar keeps topic links in a separate horizontal row so the brand, search field and actions do not overlap. At narrow widths, secondary actions move into the mobile menu. The reader and settings dialogs set an accessible dialog name, move focus into the dialog, trap `Tab` navigation, close on `Escape`, and restore focus to the opening control.

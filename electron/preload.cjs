@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   checkForUpdates: () => ipcRenderer.invoke('desktop:check-updates'),
   openExternal: (url) => ipcRenderer.invoke('desktop:open-external', url),
 
+  // AI access token for the bundled server (per launch, never stored)
+  getAiAccessToken: () => ipcRenderer.invoke('desktop:get-ai-token'),
+
   // Events from Main process (Tray, Shortcuts, Notifications)
   onNavigateToArticle: (callback) => {
     const handler = (_event, articleData) => callback(articleData);

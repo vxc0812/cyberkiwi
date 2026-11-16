@@ -1,10 +1,22 @@
 import express, { Request, Response as ExpressResponse, NextFunction } from 'express';
 import path from 'path';
-import Parser from 'rss-parser';
+import { parseFeedBounded, stripTags } from './server/feedParser';
+import { configuredAiToken, requireAiAccess, requireAiQuota } from './server/aiGuard';
+import { isLocalDevOrigin } from './server/originPolicy';
+import { asRoute, handleCurate, handleSummarize, handleTranslate } from './server/aiRoutes';
+import {
+  BoundedCache,
+  FEED_FETCH_CONCURRENCY,
+  MAX_ARTICLE_CACHE_ENTRIES,
+  MAX_FEED_CACHE_ENTRIES,
+  coalesce,
+  mapWithConcurrency,
+  selectFeedUrls,
+} from './server/resourceLimits';
 import { GoogleGenAI } from '@google/genai';
 import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
-import DOMPurify from 'dompurify';
+import { sanitizeArticleHtml } from './server/sanitize';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { URL } from 'url';
 import { createHash } from 'crypto';
@@ -18,8 +30,14 @@ import { validateOutboundUrl, safeFetchText } from './server/netSafety';
 
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3000;
-const HOST = IS_PRODUCTION ? '127.0.0.1' : '0.0.0.0';
-const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || (IS_PRODUCTION ? 'https://cyberkiwi.app' : '*');
+// Loopback unless HOST says otherwise. Binding every interface is never the default (report F15, F19).
+const HOST = process.env.HOST?.trim() || '127.0.0.1';
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || (IS_PRODUCTION ? 'https://cyberkiwi.app' : '');
+// Startup assertion: a production server that listens beyond loopback must name its origin explicitly.
+if (IS_PRODUCTION && !LOOPBACK_HOSTS.has(HOST) && !process.env.ALLOWED_ORIGIN) {
+  throw new Error('Refusing to start in production: a non-loopback HOST requires an explicit ALLOWED_ORIGIN');
+}
 const MAX_BODY_SIZE = '100kb';
 const RSS_FETCH_TIMEOUT_MS = 8000;
 const ARTICLE_FETCH_TIMEOUT_MS = 12000;
@@ -100,9 +118,10 @@ app.use((req: Request, res: ExpressResponse, next: NextFunction) => {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     res.setHeader('Access-Control-Allow-Credentials', 'false');
-  } else {
-    // Development: allow all for local testing
-    res.setHeader('Access-Control-Allow-Origin', '*');
+  } else if (isLocalDevOrigin(origin)) {
+    // Development: only local origins (the Vite dev server, loopback pages and the app shells).
+    res.setHeader('Access-Control-Allow-Origin', origin as string);
+    res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   }
@@ -140,32 +159,18 @@ app.use('/api/gemini/', aiLimiter);
 // RSS PARSER CONFIGURATION
 // ============================================================================
 
-const rssParser = new Parser({
-  customFields: {
-    item: [
-      ['media:content', 'mediaContent', { keepArray: true }],
-      ['media:thumbnail', 'mediaThumbnail', { keepArray: true }],
-      ['media:group', 'mediaGroup'],
-      ['enclosure', 'enclosure', { keepArray: true }],
-      ['content:encoded', 'contentEncoded'],
-      ['image', 'image'],
-      ['thumbnail', 'thumbnail'],
-      ['thumb', 'thumb'],
-      ['og:image', 'ogImage'],
-      ['twitter:image', 'twitterImage'],
-    ],
-  },
-  timeout: 4500,
-});
+// Bounded RSS/Atom parsing (server/feedParser.ts). The parser is linear in input size, so it
+// cannot stall the event loop on attacker-controlled feed text (report finding F2).
 
 // In-memory caches (will be replaced by DB in Phase 1)
 interface CacheEntry { timestamp: number; data: any[]; }
-const feedCache = new Map<string, CacheEntry>();
 const CACHE_TTL_MS = 60 * 1000;
+// Bounded: least recently used entries are evicted, so client-chosen keys cannot grow memory (F6, F7).
+const feedCache = new BoundedCache<CacheEntry>(MAX_FEED_CACHE_ENTRIES, CACHE_TTL_MS);
 
 interface ArticleCacheEntry { timestamp: number; data: any; }
-const articleExtractCache = new Map<string, ArticleCacheEntry>();
 const ARTICLE_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
+const articleExtractCache = new BoundedCache<ArticleCacheEntry>(MAX_ARTICLE_CACHE_ENTRIES, ARTICLE_CACHE_TTL_MS);
 
 // ============================================================================
 // HTML ENTITY DECODING & IMAGE EXTRACTION
@@ -181,6 +186,9 @@ function decodeHtmlEntities(str: string): string {
     .replace(/&apos;|&#0*39;|&#x0*27;/gi, "'")
     .replace(/&amp;/gi, '&');
 }
+
+/** Largest amount of description text searched for images (characters). */
+const IMG_SCAN_MAX_CHARS = 64 * 1024;
 
 function extractImageUrl(item: any, baseUrl?: string): string | undefined {
   let src: string | undefined = undefined;
@@ -236,13 +244,16 @@ function extractImageUrl(item: any, baseUrl?: string): string | undefined {
 
   // 6. Regex scan HTML content
   if (!src) {
-    const rawHtml = `${item.contentEncoded || ''} ${item.content || ''} ${item.description || ''} ${item.summary || ''}`;
+    // Bound the scan: a long description with many unclosed "<img" tags makes unbounded [^>]+ scans
+    // quadratic and blocks the event loop. Only the first IMG_SCAN_MAX_CHARS are searched, and each
+    // attribute search is limited to 500 characters.
+    const rawHtml = `${item.contentEncoded || ''} ${item.content || ''} ${item.description || ''} ${item.summary || ''}`.slice(0, IMG_SCAN_MAX_CHARS);
     const decoded = decodeHtmlEntities(rawHtml);
     const imgRegexes = [
-      /<img[^>]+(?:data-src|data-original|data-lazy-src|data-hi-res-src)=["']([^"'\s>]+)["']/i,
-      /<img[^>]+src=["']([^"'\s>]+)["']/i,
-      /<img[^>]+srcset=["']([^"'\s,>]+)/i,
-      /<source[^>]+srcset=["']([^"'\s,>]+)/i,
+      /<img[^>]{1,500}?(?:data-src|data-original|data-lazy-src|data-hi-res-src)=["']([^"'\s>]+)["']/i,
+      /<img[^>]{1,500}?src=["']([^"'\s>]+)["']/i,
+      /<img[^>]{1,500}?srcset=["']([^"'\s,>]+)/i,
+      /<source[^>]{1,500}?srcset=["']([^"'\s,>]+)/i,
       /url\(["']?(https?:\/\/[^'"\)\s]+\.(?:jpg|jpeg|png|webp|avif|gif))["']?\)/i
     ];
     for (const rx of imgRegexes) {
@@ -294,20 +305,27 @@ function getGeminiClient(): GoogleGenAI {
 
 // Health check (no rate limit)
 app.get('/health', (_req: Request, res: ExpressResponse) => {
-  res.json({ status: 'ok', service: 'cyberkiwi-api', timestamp: Date.now() });
+  // instance lets the desktop shell confirm this is its own server (report F50). Null outside the desktop app.
+  res.json({ status: 'ok', service: 'cyberkiwi-api', timestamp: Date.now(), instance: process.env.APP_INSTANCE_ID ?? null });
 });
 
 // 1. Fetch & parse RSS Feeds
-app.get('/api/rss', async (req: Request, res: ExpressResponse) => {
+// Feed list. POST carries the URLs in the body so subscription URLs (which can contain tokens) are not
+// recorded in request logs. GET stays for existing clients (report F49).
+const handleRssRequest = async (req: Request, res: ExpressResponse) => {
   try {
-    const urlsParam = req.query.urls as string;
+    const urlsParam = req.method === 'POST' ? req.body?.urls : req.query.urls;
+    if (urlsParam !== undefined && typeof urlsParam !== 'string') {
+      return res.status(400).json({ success: false, error: 'urls must be a comma-separated string' });
+    }
     if (!urlsParam) return res.json({ success: true, items: [] });
 
-    const urls = urlsParam.split(',').map(u => u.trim()).filter(Boolean);
+    // Duplicates are removed and the list is capped before any fetch starts (F5).
+    const urls = selectFeedUrls(urlsParam);
     const allItems: any[] = [];
 
-    await Promise.allSettled(
-      urls.map(async (url) => {
+    // At most FEED_FETCH_CONCURRENCY feeds are fetched at once for this request.
+    await mapWithConcurrency(urls, FEED_FETCH_CONCURRENCY, async (url) => {
         // Validate each URL
         const validation = validateOutboundUrl(url);
         if (!validation.valid) {
@@ -322,20 +340,22 @@ app.get('/api/rss', async (req: Request, res: ExpressResponse) => {
         }
 
         try {
-          const response = await safeFetchText(url, {
+          // Requests for the same feed share one in-flight fetch instead of each starting their own.
+          const response = await coalesce(url, () => safeFetchText(url, {
             headers: {
               'Accept': 'application/rss+xml, application/xml, text/xml, application/atom+xml, text/html;q=0.9, */*;q=0.8',
             },
             maxBytes: MAX_RSS_BYTES,
             timeoutMs: RSS_FETCH_TIMEOUT_MS,
-          });
+          }));
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const cleanXml = response.text.trim().replace(/^\uFEFF/, '');
-          const feed: any = await rssParser.parseString(cleanXml);
+          const feed: any = parseFeedBounded(cleanXml);
 
           const sourceTitle = feed.title || new URL(url).hostname.replace('www.', '');
           const parsedItems = (feed.items || []).slice(0, MAX_ITEMS_PER_FEED).map((item: any, idx: number) => {
-            const rawSnippet = (item.contentSnippet || item.summary || item.content || '').replace(/<[^>]*>?/gm, '').trim();
+            // Linear tag stripping. A regex here would be quadratic on crafted "<" runs.
+            const rawSnippet = stripTags(item.contentSnippet || item.summary || item.content || '');
             const cleanSnippet = rawSnippet.slice(0, 300) + (rawSnippet.length > 300 ? '...' : '');
             const imageUrl = extractImageUrl(item, feed.link || url);
             const pubTime = item.isoDate ? new Date(item.isoDate).getTime() : (item.pubDate ? new Date(item.pubDate).getTime() : Date.now());
@@ -366,15 +386,16 @@ app.get('/api/rss', async (req: Request, res: ExpressResponse) => {
         } catch (err: any) {
           console.warn(`[RSS Parser] Error fetching ${url}:`, err?.message);
         }
-      })
-    );
+    });
 
     allItems.sort((a, b) => b.timestamp - a.timestamp);
     res.json({ success: true, items: allItems });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
-});
+};
+app.get('/api/rss', handleRssRequest);
+app.post('/api/rss', handleRssRequest);
 
 // 2. Validate Custom Feed URL
 app.post('/api/rss/validate', async (req: Request, res: ExpressResponse) => {
@@ -396,7 +417,7 @@ app.post('/api/rss/validate', async (req: Request, res: ExpressResponse) => {
       timeoutMs: RSS_FETCH_TIMEOUT_MS,
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const feed: any = await rssParser.parseString(response.text.trim().replace(/^﻿/, ''));
+    const feed: any = parseFeedBounded(response.text.trim().replace(/^﻿/, ''));
     res.json({
       success: true,
       title: feed.title || new URL(url).hostname,
@@ -404,7 +425,9 @@ app.post('/api/rss/validate', async (req: Request, res: ExpressResponse) => {
       itemCount: feed.items ? feed.items.length : 0,
     });
   } catch (err: any) {
-    res.status(400).json({ success: false, error: `Failed to load RSS feed: ${err.message}` });
+    // Generic message only. Detailed network errors can reveal how the server resolves hosts (F48).
+    console.warn('[RSS validate] feed rejected:', err?.message);
+    res.status(400).json({ success: false, error: 'Feed could not be loaded' });
   }
 });
 
@@ -466,12 +489,8 @@ app.get('/api/article/extract', async (req: Request, res: ExpressResponse) => {
       return res.status(422).json({ success: false, error: 'Could not extract article content' });
     }
 
-    // Sanitize HTML
-    const purify = DOMPurify(window);
-    const sanitizedHtml = purify.sanitize(parsed.content, {
-      ALLOWED_TAGS: ['div','p','span','h1','h2','h3','h4','h5','h6','ul','ol','li','blockquote','strong','b','em','i','u','a','img','figure','figcaption','code','pre','hr','table','thead','tbody','tr','th','td','time'],
-      ALLOWED_ATTR: ['src','href','alt','title','target','rel','class','id','loading','datetime'],
-    });
+    // Sanitize HTML. Throws (fails closed) when no working DOM is available to DOMPurify.
+    const sanitizedHtml = sanitizeArticleHtml(parsed.content);
 
     // Fix relative URLs
     const { document: cleanDoc } = parseHTML(`<div>${sanitizedHtml}</div>`);
@@ -520,110 +539,24 @@ app.get('/api/article/extract', async (req: Request, res: ExpressResponse) => {
   }
 });
 
+// AI routes (Gemini). Each one needs an access token and counts against the daily quota. Inputs are
+// bounded and feed or user text is delimited as untrusted data (server/aiGuard.ts, server/aiRoutes.ts).
 // AI availability only. Never returns the key itself.
 app.get('/api/gemini/status', (_req: Request, res: ExpressResponse) => {
   const key = process.env.GEMINI_API_KEY;
-  res.json({ success: true, configured: Boolean(key && key !== 'MY_GEMINI_API_KEY') });
+  res.json({
+    success: true,
+    configured: Boolean(key && key !== 'MY_GEMINI_API_KEY'),
+    accessRequired: true,
+    enabled: configuredAiToken() !== null,
+  });
 });
 
-// 4. AI Summarize
-app.post('/api/gemini/summarize', async (req: Request, res: ExpressResponse) => {
-  try {
-    const { items, topic, isMultiSourceStory } = req.body;
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ success: false, error: 'Invalid news items' });
-    }
+const aiGenerate = (args: any) => getGeminiClient().models.generateContent(args);
 
-    const ai = getGeminiClient();
-    const limitedItems = items.slice(0, 10);
-
-    const sourcesText = limitedItems.map((it: any, idx: number) =>
-      `Source ${idx + 1}: [${it.sourceName}] "${it.title}"\nExcerpt: ${it.contentSnippet || ''}`
-    ).join('\n\n');
-
-    const prompt = isMultiSourceStory && items.length > 1
-      ? `You are a senior investigative and executive editor.
-${items.length} sources cover the SAME EVENT ("${topic || 'Consolidated Story'}"):
-
-${sourcesText}
-
-Generate a consolidated journalistic briefing in English containing:
-1. **Consolidated Summary**: Direct, objective synthesis of central facts confirmed by sources (2-3 sentences).
-2. **Shared Facts**: Common points agreed across coverages.
-3. **Source-Specific Nuances**: Highlights, data, or statements from specific sources (name the outlets).
-4. **CyberKiwi Verdict**: Neutral, conclusive assessment of impact.
-
-IMPORTANT: Limit yourself to facts cited above. Do not invent information.`
-      : `You are a senior executive journalism editor.
-Analyze headlines for topic "${topic || 'General'}" and generate a briefing in English containing:
-1. Executive summary (2-3 sentences) highlighting key points.
-2. 3-5 bullet points with most relevant trends/events.
-3. Final "CyberKiwi Verdict" line.
-
-Headlines:
-${sourcesText}`;
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
-      contents: prompt,
-    });
-
-    res.json({ success: true, summary: response.text });
-  } catch (err: any) {
-    console.error('[Gemini Summarize Error]:', err);
-    res.status(500).json({ success: false, error: err.message || 'Failed to generate AI summary' });
-  }
-});
-
-// 5. AI Curate Block
-app.post('/api/gemini/curate', async (req: Request, res: ExpressResponse) => {
-  try {
-    const { userPrompt } = req.body;
-    if (!userPrompt) return res.status(400).json({ success: false, error: 'Prompt required' });
-
-    const ai = getGeminiClient();
-
-    const prompt = `Create a Dynamic News Block configuration for: "${userPrompt}".
-Return ONLY valid JSON:
-{
-  "title": "Creative title with emoji",
-  "filterKeyword": "keywords separated by |",
-  "categoryFilter": "vulnerabilities|vendor-advisories|threat-intel|exploits|malware|news|cloud|iot|appsec|devsecops|privacy|crypto|cert|bugbounty|podcasts|custom",
-  "layout": "hero|grid|compact|list|media-wall|ticker",
-  "itemCount": 6,
-  "explanation": "Brief reason for this structure"
-}`;
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
-      contents: prompt,
-      config: { responseMimeType: 'application/json' },
-    });
-
-    const parsed = JSON.parse(response.text || '{}');
-    res.json({ success: true, blockConfig: parsed });
-  } catch (err: any) {
-    console.error('[Gemini Curate Error]:', err);
-    res.status(500).json({ success: false, error: err.message || 'Failed to curate block' });
-  }
-});
-
-// 6. AI Translate
-app.post('/api/gemini/translate', async (req: Request, res: ExpressResponse) => {
-  try {
-    const { title, content } = req.body;
-    const ai = getGeminiClient();
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
-      contents: `Translate the following title and content to Brazilian Portuguese naturally:\nTitle: ${title}\nContent: ${content}`,
-    });
-
-    res.json({ success: true, translation: response.text });
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+app.post('/api/gemini/summarize', requireAiAccess, requireAiQuota, asRoute(handleSummarize, () => aiGenerate, 'summarize'));
+app.post('/api/gemini/curate', requireAiAccess, requireAiQuota, asRoute(handleCurate, () => aiGenerate, 'curate block'));
+app.post('/api/gemini/translate', requireAiAccess, requireAiQuota, asRoute(handleTranslate, () => aiGenerate, 'translate'));
 
 // Read-only persisted-content API (Phase 1). Clients never trigger fetches through it.
 app.use('/api/v1', createReadApi(getPrisma(), { adminToken: process.env.ADMIN_TOKEN || undefined }));

@@ -7,53 +7,9 @@ import { URL } from 'url';
 // Shared outbound-network safety. Every server-side fetch (feeds, validation,
 // article extraction and the Phase 1 ingestion worker) MUST use safeFetchText.
 
-/**
- * True if an IP address (IPv4 or IPv6, including IPv4-mapped IPv6) is private,
- * loopback, link-local, multicast, documentation or otherwise reserved.
- * Anything that is not a parseable IP is treated as unsafe (fail closed).
- */
-export function isPrivateAddress(ip: string): boolean {
-  let addr = ip.toLowerCase().replace(/^\[|\]$/g, '');
-  const mappedDotted = addr.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mappedDotted) addr = mappedDotted[1];
-  const mappedHex = addr.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-  if (mappedHex) {
-    const hi = parseInt(mappedHex[1], 16);
-    const lo = parseInt(mappedHex[2], 16);
-    addr = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
-  }
-
-  if (net.isIPv4(addr)) {
-    const [a, b, c] = addr.split('.').map(Number);
-    return (
-      a === 0 || a === 10 || a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 0 && c === 0) ||           // 192.0.0.0/24 IETF protocol assignments
-      (a === 192 && b === 0 && c === 2) ||           // 192.0.2.0/24 documentation (TEST-NET-1)
-      (a === 198 && b === 51 && c === 100) ||        // 198.51.100.0/24 documentation (TEST-NET-2)
-      (a === 203 && b === 0 && c === 113) ||         // 203.0.113.0/24 documentation (TEST-NET-3)
-      (a === 192 && b === 168) ||
-      (a === 198 && (b === 18 || b === 19)) ||
-      a >= 224
-    );
-  }
-
-  if (net.isIPv6(addr)) {
-    const groups = addr.split(':');
-    const first = parseInt(groups[0] || '0', 16);
-    if (first === 0) return true;
-    if ((first & 0xfe00) === 0xfc00) return true;
-    if ((first & 0xffc0) === 0xfe80) return true;
-    if ((first & 0xffc0) === 0xfec0) return true;
-    if ((first & 0xff00) === 0xff00) return true;
-    if (first === 0x2001 && groups[1]?.toLowerCase() === 'db8') return true;
-    return false;
-  }
-
-  return true;
-}
+// Address classification lives in src/utils/networkAddress.ts so the browser and server share one rule.
+import { isPrivateAddress } from '../src/utils/networkAddress';
+export { isPrivateAddress };
 
 const MAX_URL_LENGTH = 2048;
 const MAX_REDIRECTS = 5;
@@ -94,6 +50,11 @@ export function validateOutboundUrl(urlString: string): { valid: boolean; error?
     return { valid: false, error: 'Invalid URL format' };
   }
 
+  // Credentials in the URL would be stored and logged in plain text, so they are refused (report F46).
+  if (parsed.username || parsed.password) {
+    return { valid: false, error: 'Credentials in URLs are not allowed' };
+  }
+
   // Scheme check
   if (!ALLOWED_SCHEMES.includes(parsed.protocol)) {
     return { valid: false, error: `Scheme ${parsed.protocol} not allowed` };
@@ -131,43 +92,60 @@ interface SafeFetchOptions {
  * redirect validation (each hop re-checked), a hard byte cap and a timeout.
  * Returns decoded text. Used for RSS, validation and article extraction.
  */
-export function safeFetchText(urlString: string, opts: SafeFetchOptions, redirects = 0): Promise<SafeTextResponse> {
+export function safeFetchText(urlString: string, opts: SafeFetchOptions, redirects = 0, deadlineAt?: number): Promise<SafeTextResponse> {
   const validation = validateOutboundUrl(urlString);
   if (!validation.valid || !validation.url) {
     return Promise.reject(new Error(validation.error || 'Invalid URL'));
   }
   const target = validation.url;
   const lib = target.protocol === 'https:' ? https : http;
+  // One deadline covers the whole fetch, including every redirect hop. The socket idle timeout alone
+  // lets a slow-drip response keep the request open indefinitely (report finding F16).
+  const deadline = deadlineAt ?? Date.now() + opts.timeoutMs;
 
   return new Promise<SafeTextResponse>((resolve, reject) => {
+    let settled = false;
+    let timer: NodeJS.Timeout | undefined;
+    const finish = (settle: () => void): void => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      settle();
+    };
+    const ok = (value: SafeTextResponse): void => finish(() => resolve(value));
+    const fail = (err: Error): void => finish(() => reject(err));
+
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return fail(new Error('Request deadline exceeded'));
+
     const req = lib.request(
       target,
       {
         method: 'GET',
         headers: { 'User-Agent': USER_AGENT, ...(opts.headers || {}) },
         lookup: safeLookup as any,
-        timeout: opts.timeoutMs,
+        timeout: remaining,
       },
       (res) => {
         const status = res.statusCode || 0;
 
         if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
           res.resume();
-          if (redirects >= MAX_REDIRECTS) return reject(new Error(`Too many redirects (max ${MAX_REDIRECTS})`));
+          if (redirects >= MAX_REDIRECTS) return fail(new Error(`Too many redirects (max ${MAX_REDIRECTS})`));
           let nextUrl: string;
           try {
             nextUrl = new URL(res.headers.location, target).toString();
           } catch {
-            return reject(new Error('Invalid redirect URL'));
+            return fail(new Error('Invalid redirect URL'));
           }
-          safeFetchText(nextUrl, opts, redirects + 1).then(resolve, reject);
+          safeFetchText(nextUrl, opts, redirects + 1, deadline).then(ok, fail);
           return;
         }
 
         const declared = Number(res.headers['content-length'] || 0);
         if (declared > opts.maxBytes) {
           res.destroy();
-          return reject(new Error('Response exceeds size limit'));
+          return fail(new Error('Response exceeds size limit'));
         }
 
         const chunks: Buffer[] = [];
@@ -175,14 +153,15 @@ export function safeFetchText(urlString: string, opts: SafeFetchOptions, redirec
         res.on('data', (chunk: Buffer) => {
           total += chunk.length;
           if (total > opts.maxBytes) {
-            res.destroy(new Error('Response exceeds size limit'));
+            fail(new Error('Response exceeds size limit'));
+            res.destroy();
             return;
           }
           chunks.push(chunk);
         });
-        res.on('error', reject);
+        res.on('error', fail);
         res.on('end', () => {
-          resolve({
+          ok({
             ok: status >= 200 && status < 300,
             status,
             text: Buffer.concat(chunks).toString("utf8"),
@@ -193,8 +172,16 @@ export function safeFetchText(urlString: string, opts: SafeFetchOptions, redirec
       }
     );
 
-    req.on('timeout', () => req.destroy(new Error('Request timed out')));
-    req.on('error', reject);
+    // Hard deadline. Destroying the request ends the socket even when bytes keep arriving.
+    timer = setTimeout(() => {
+      fail(new Error('Request deadline exceeded'));
+      req.destroy();
+    }, remaining);
+    req.on('timeout', () => {
+      fail(new Error('Request timed out'));
+      req.destroy();
+    });
+    req.on('error', fail);
     req.end();
   });
 }

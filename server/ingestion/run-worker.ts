@@ -6,6 +6,7 @@
  *
  * Environment: DATABASE_URL, WORKER_INTERVAL_MS, WORKER_CONCURRENCY (default 4).
  */
+import './loadEnv';
 import { closePrisma, getPrisma } from '../db/client';
 import { runIngestionCycle, startScheduler } from './worker';
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { NVD_API_BASE, adapterFor, disabledReasonFor } from '../server/ingestion/catalogPolicy';
-import { NVD_MAX_WINDOW_DAYS, nvdRequestUrl, nvdTimestamp, nvdWindow, parseNvdResponse, pickCvss } from '../server/ingestion/adapters/nvd';
+import { NVD_MAX_WINDOW_DAYS, nvdRequestHeaders, nvdRequestUrl, nvdTimestamp, nvdWindow, parseNvdResponse, pickCvss } from '../server/ingestion/adapters/nvd';
 import { normalizeBatch } from '../server/ingestion/contract';
 import { CYBERSEC_DEFAULT_FEEDS } from '../src/data/cybersecFeeds';
 
@@ -123,6 +123,14 @@ check('catalog: disabled feeds carry a reason; active catalog feeds do not', () 
   assert.match(disabledReasonFor('https://cvetrends.com/rss') ?? '', /HTTP 404/);
   assert.match(disabledReasonFor('https://cve.mitre.org/cve/rss.xml') ?? '', /malformed/);
   assert.equal(disabledReasonFor(NVD_API_BASE), null);
+});
+
+check('auth: the apiKey header is sent only when NVD_API_KEY is set and non-empty', () => {
+  assert.deepEqual(nvdRequestHeaders({ NVD_API_KEY: 'test-key-123' }), { apiKey: 'test-key-123' });
+  assert.deepEqual(nvdRequestHeaders({ NVD_API_KEY: '  padded-key  ' }), { apiKey: 'padded-key' });
+  assert.deepEqual(nvdRequestHeaders({}), {});
+  assert.deepEqual(nvdRequestHeaders({ NVD_API_KEY: '' }), {});
+  assert.deepEqual(nvdRequestHeaders({ NVD_API_KEY: '   ' }), {});
 });
 
 if (failures > 0) {

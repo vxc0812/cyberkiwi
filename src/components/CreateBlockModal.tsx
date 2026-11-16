@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Plus, LayoutGrid, Columns, List, MessageSquareText, Layers } from 'lucide-react';
 import { DynamicBlock, BlockLayout, RssFeed } from '../types';
 import { Language, getTranslation } from '../i18n/translations';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 interface CreateBlockModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
   const [layout, setLayout] = useState<BlockLayout>(initialBlock?.layout || 'grid');
   const [itemCount, setItemCount] = useState<number>(initialBlock?.itemCount || 6);
   const [autoRefreshSec, setAutoRefreshSec] = useState<number>(initialBlock?.autoRefreshSec || 120);
+  const modalRef = useModalFocus<HTMLDivElement>(isOpen, onClose);
 
   const presets = language === 'pt' ? [
     {
@@ -141,19 +143,20 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className={`w-full max-w-lg rounded-3xl border shadow-2xl overflow-hidden flex flex-col ${theme === 'dark' ? 'bg-neutral-900 border-neutral-700 text-neutral-100' : 'bg-white border-neutral-300 text-neutral-900'
+      <div ref={modalRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="create-block-modal-title" className={`w-full max-w-lg rounded-hero border shadow-2xl overflow-hidden flex flex-col ${theme === 'dark' ? 'bg-neutral-900 border-neutral-700 text-neutral-100' : 'bg-white border-neutral-300 text-neutral-900'
         }`}>
 
         {/* Header */}
         <div className={`p-5 border-b flex items-center justify-between ${theme === 'dark' ? 'bg-neutral-950/80 border-neutral-800' : 'bg-neutral-100 border-neutral-200'
           }`}>
-          <h3 className="font-black text-sm uppercase tracking-wider flex items-center gap-2">
+          <h3 id="create-block-modal-title" className="font-display font-bold text-heading flex items-center gap-2">
             <Layers className="w-5 h-5 text-orange-500" />
             {initialBlock ? t.createBlock.titleEdit : t.createBlock.titleCreate}
           </h3>
           <button
             onClick={onClose}
-            className={`p-1.5 rounded-xl border transition-colors cursor-pointer ${
+            aria-label={initialBlock ? t.createBlock.titleEdit : t.createBlock.titleCreate}
+            className={`p-1.5 rounded-control border transition-colors cursor-pointer ${
               theme === 'dark' ? 'hover:bg-neutral-800 border-neutral-700 text-neutral-300' : 'hover:bg-neutral-200 border-neutral-300 text-neutral-700'
             }`}
           >
@@ -167,7 +170,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
           {/* Quick Presets */}
           {!initialBlock && (
             <div className="mb-4">
-              <label className="block text-xs font-black text-orange-500 uppercase tracking-widest mb-2">
+              <label className="block text-sm font-black text-orange-500 mb-2">
                 {t.createBlock.presets}
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -176,7 +179,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
                     key={idx}
                     type="button"
                     onClick={() => applyPreset(p)}
-                    className={`p-3 rounded-2xl border text-left text-xs font-extrabold transition-all cursor-pointer ${theme === 'dark'
+                    className={`p-3 rounded-card border text-left text-sm font-extrabold transition-all cursor-pointer ${theme === 'dark'
                         ? 'bg-neutral-950/60 border-neutral-800 hover:border-orange-500/50'
                         : 'bg-neutral-50 border-neutral-200 hover:border-orange-500/50'
                       }`}
@@ -191,20 +194,21 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
           {/* Title */}
           <div>
             {validationError && (
-              <div className="mb-2 p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold">
+              <div className="mb-2 p-2.5 rounded-control bg-red-500/10 border border-red-500/30 text-red-400 text-sm font-bold">
                 ⚠️ {validationError}
               </div>
             )}
-            <label className="block text-xs font-black uppercase tracking-wider mb-1.5">
+            <label htmlFor="block-title-input" className="block text-sm font-black mb-1.5">
               {t.createBlock.blockTitle}
             </label>
             <input
+              id="block-title-input"
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t.createBlock.blockTitlePlaceholder}
-              className={`w-full px-4 py-3 text-xs font-bold rounded-2xl border outline-none ${theme === 'dark'
+              className={`w-full px-4 py-3 text-sm font-bold rounded-card border ${theme === 'dark'
                   ? 'bg-neutral-950 border-neutral-800 focus:border-orange-500'
                   : 'bg-neutral-50 border-neutral-200 focus:border-orange-500'
                 }`}
@@ -213,13 +217,14 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
 
           {/* Category Filter */}
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider mb-1.5">
+            <label htmlFor="block-category-select" className="block text-sm font-black mb-1.5">
               {t.createBlock.category}
             </label>
             <select
+              id="block-category-select"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className={`w-full px-4 py-3 text-xs font-bold rounded-2xl border outline-none ${theme === 'dark'
+              className={`w-full px-4 py-3 text-sm font-bold rounded-card border ${theme === 'dark'
                   ? 'bg-neutral-950 border-neutral-800 focus:border-orange-500'
                   : 'bg-neutral-50 border-neutral-200 focus:border-orange-500'
                 }`}
@@ -237,18 +242,19 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
 
           {/* Filter Keyword */}
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider mb-1">
+            <label htmlFor="block-keyword-input" className="block text-sm font-black mb-1">
               {t.createBlock.keywords}
             </label>
-            <p className="text-[10px] font-mono text-neutral-400 mb-1.5">
+            <p className="text-sm text-neutral-400 mb-1.5">
               {language === 'pt' ? 'Use barras verticais para termos alternativos (ex: OpenAI|Gemini|DeepMind)' : 'Use vertical bars for alternative keywords (e.g. OpenAI|Gemini|DeepMind)'}
             </p>
             <input
+              id="block-keyword-input"
               type="text"
               value={filterKeyword}
               onChange={(e) => setFilterKeyword(e.target.value)}
               placeholder={t.createBlock.keywordsPlaceholder}
-              className={`w-full px-4 py-3 text-xs font-mono rounded-2xl border outline-none ${theme === 'dark'
+              className={`w-full px-4 py-3 text-sm rounded-card border ${theme === 'dark'
                   ? 'bg-neutral-950 border-neutral-800 focus:border-orange-500'
                   : 'bg-neutral-50 border-neutral-200 focus:border-orange-500'
                 }`}
@@ -257,7 +263,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
 
           {/* Layout Selector */}
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider mb-2">
+            <label className="block text-sm font-black mb-2">
               {t.createBlock.layout}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -274,7 +280,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
                     key={l.id}
                     type="button"
                     onClick={() => setLayout(l.id as BlockLayout)}
-                    className={`flex flex-col items-center justify-center p-3 rounded-2xl border text-[10px] font-black uppercase tracking-wider gap-1.5 transition-all cursor-pointer ${active
+                    className={`flex flex-col items-center justify-center p-3 rounded-card border text-sm font-black gap-1.5 transition-all cursor-pointer ${active
                         ? 'bg-orange-500 text-black border-orange-500'
                         : theme === 'dark'
                           ? 'bg-neutral-950/60 border-neutral-800 text-neutral-400 hover:border-neutral-700'
@@ -292,13 +298,14 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
           {/* Item Count & Refresh */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-black uppercase tracking-wider mb-1.5">
+              <label htmlFor="block-item-count-select" className="block text-sm font-black mb-1.5">
                 {t.createBlock.itemCount}
               </label>
               <select
+                id="block-item-count-select"
                 value={itemCount}
                 onChange={(e) => setItemCount(Number(e.target.value))}
-                className={`w-full px-4 py-3 text-xs font-bold rounded-2xl border outline-none ${theme === 'dark'
+                className={`w-full px-4 py-3 text-sm font-bold rounded-card border ${theme === 'dark'
                     ? 'bg-neutral-950 border-neutral-800 focus:border-orange-500'
                     : 'bg-neutral-50 border-neutral-200 focus:border-orange-500'
                   }`}
@@ -312,13 +319,14 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-black uppercase tracking-wider mb-1.5">
+              <label htmlFor="block-refresh-select" className="block text-sm font-black mb-1.5">
                 {t.createBlock.autoRefresh}
               </label>
               <select
+                id="block-refresh-select"
                 value={autoRefreshSec}
                 onChange={(e) => setAutoRefreshSec(Number(e.target.value))}
-                className={`w-full px-4 py-3 text-xs font-bold rounded-2xl border outline-none ${theme === 'dark'
+                className={`w-full px-4 py-3 text-sm font-bold rounded-card border ${theme === 'dark'
                     ? 'bg-neutral-950 border-neutral-800 focus:border-orange-500'
                     : 'bg-neutral-50 border-neutral-200 focus:border-orange-500'
                   }`}
@@ -335,7 +343,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
           <div className="pt-3">
             <button
               type="submit"
-              className="w-full py-3.5 px-4 rounded-2xl font-black uppercase tracking-wider text-xs bg-orange-500 hover:bg-orange-400 text-black shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3.5 px-4 rounded-card font-black text-sm bg-orange-500 hover:bg-orange-400 text-black shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <Plus className="w-5 h-5" />
               <span>{initialBlock ? t.createBlock.save : t.createBlock.save}</span>

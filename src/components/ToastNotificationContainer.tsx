@@ -63,9 +63,11 @@ const ToastCard: React.FC<ToastCardProps> = ({
   const [isExiting, setIsExiting] = useState(false);
   const [progress, setProgress] = useState(100);
   const DISMISS_MS = 7000;
+  const hasArticleAction = Boolean(toast.article && onSelectArticle);
 
   // Auto-dismiss with progress bar
   useEffect(() => {
+    if (hasArticleAction) return;
     const start = Date.now();
     let animId: number;
 
@@ -88,7 +90,7 @@ const ToastCard: React.FC<ToastCardProps> = ({
       clearTimeout(timer);
       cancelAnimationFrame(animId);
     };
-  }, [onDismiss]);
+  }, [hasArticleAction, onDismiss]);
 
   const handleClick = () => {
     if (toast.article && onSelectArticle) {
@@ -96,6 +98,12 @@ const ToastCard: React.FC<ToastCardProps> = ({
       setIsExiting(true);
       setTimeout(onDismiss, 300);
     }
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!hasArticleAction || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    handleClick();
   };
 
   const handleDismiss = (e: React.MouseEvent) => {
@@ -109,12 +117,16 @@ const ToastCard: React.FC<ToastCardProps> = ({
   return (
     <div
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      role={hasArticleAction ? 'button' : undefined}
+      tabIndex={hasArticleAction ? 0 : undefined}
+      aria-label={hasArticleAction ? `${t.toast.clickToRead}: ${toast.title}` : undefined}
       style={{
         opacity: isExiting ? 0 : 1,
         transform: isExiting ? 'translateX(100%) scale(0.95)' : 'translateX(0) scale(1)',
         transition: 'opacity 0.3s ease, transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1)',
       }}
-      className={`pointer-events-auto rounded-2xl border p-4 shadow-2xl cursor-pointer group relative overflow-hidden backdrop-blur-md ${
+      className={`pointer-events-auto rounded-card border p-4 shadow-2xl cursor-pointer group relative overflow-hidden backdrop-blur-md ${
         isBreaking
           ? theme === 'dark'
             ? `bg-neutral-900/95 border-red-500/80 text-white shadow-red-500/10`
@@ -130,6 +142,7 @@ const ToastCard: React.FC<ToastCardProps> = ({
         }`} />
 
       {/* Auto-dismiss progress bar */}
+      { !hasArticleAction && (
       <div
         className="absolute bottom-0 left-0 h-0.5 transition-none"
         style={{
@@ -137,6 +150,7 @@ const ToastCard: React.FC<ToastCardProps> = ({
           backgroundColor: isBreaking ? '#ef4444' : '#f59e0b',
         }}
       />
+      )}
 
       <div className="flex items-start gap-3">
         {/* Icon / Image */}
@@ -144,14 +158,14 @@ const ToastCard: React.FC<ToastCardProps> = ({
           <img
             src={toast.imageUrl}
             alt=""
-            className="w-12 h-12 rounded-xl object-cover shrink-0 border border-neutral-700/50 mt-0.5"
+            className="w-12 h-12 rounded-control object-cover shrink-0 border border-neutral-700/50 mt-0.5"
             onError={(e) => {
               (e.target as HTMLElement).style.display = 'none';
             }}
           />
         ) : (
           <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+            className={`w-10 h-10 rounded-control flex items-center justify-center shrink-0 ${
               isBreaking ? 'bg-red-500/20 text-red-500 border border-red-500/40' : `${acc.bgLight} ${acc.text}`
             }`}>
             {isBreaking ? (
@@ -166,30 +180,30 @@ const ToastCard: React.FC<ToastCardProps> = ({
         <div className="flex-1 min-w-0 pr-4">
           <div className="flex items-center gap-1.5 mb-1">
             <span
-              className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${
+              className={`text-sm font-black px-2 py-0.5 rounded ${
                 isBreaking
                   ? 'bg-red-500 text-white font-extrabold animate-pulse'
                   : `${acc.bg} text-black font-extrabold`
               }`}>
               {isBreaking ? t.toast.breakingTitle : t.toast.radarTitle}
             </span>
-            <span className="text-[10px] font-mono text-neutral-400">
+            <span className="text-sm text-neutral-400">
               {new Date().toLocaleTimeString(language === 'pt' ? 'pt-BR' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
 
-          <h4 className="font-extrabold text-xs leading-snug line-clamp-2 group-hover:underline">
+          <h4 className="font-extrabold text-sm leading-snug line-clamp-2 group-hover:underline">
             {toast.title}
           </h4>
 
           {toast.message && (
-            <p className="text-[11px] text-neutral-400 line-clamp-2 mt-0.5 leading-relaxed font-medium">
+            <p className="text-sm text-neutral-400 line-clamp-2 mt-0.5 leading-relaxed font-medium">
               {toast.message}
             </p>
           )}
 
           {toast.article && (
-            <div className={`mt-2 inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider ${acc.textDark}`}>
+            <div className={`mt-2 inline-flex items-center gap-1 text-sm font-black ${acc.textDark}`}>
               <span>{t.toast.clickToRead}</span>
               <ChevronRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
             </div>
@@ -199,7 +213,8 @@ const ToastCard: React.FC<ToastCardProps> = ({
         {/* Close Button */}
         <button
           onClick={handleDismiss}
-          className={`absolute top-2.5 right-2.5 p-1 rounded-lg transition-colors ${
+          aria-label="Close notification"
+          className={`absolute top-2.5 right-2.5 p-1 rounded-chip transition-colors ${
             theme === 'dark'
               ? 'text-neutral-400 hover:text-white hover:bg-neutral-800'
               : 'text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200'

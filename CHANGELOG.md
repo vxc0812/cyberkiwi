@@ -5,6 +5,73 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-11-15
+
+### Security
+Findings come from the Claude Security scan `CLAUDE-SECURITY-20261116-005326` (53 findings: 2 HIGH, 14 MEDIUM, 37 LOW). The release-signing and CI items (F9, F11, F13, F14, F23) are not covered here; they need credential rotation and CI changes.
+
+- **Article HTML sanitization (F3, F4).** The server sanitizer now runs on a DOM that DOMPurify supports (`isomorphic-dompurify` 4.6.0). It fails closed when unsupported. The client sanitizes server-returned HTML again before rendering. (`server/sanitize.ts`)
+- **Feed parser denial of service (F1, F2).** `rss-parser` is replaced by a bounded streaming parser (`saxes` 6.0.0). Items, field length, nesting depth and DOCTYPE entities are capped. Image scanning is bounded. (`server/feedParser.ts`)
+- **External URL allowlist (F8, F17, F20, F24, F33, F43, F44).** Only plain `http:` and `https:` URLs reach the browser, `shell.openExternal`, the share sheet or an anchor. Electron's navigation guard matches the loopback hostname exactly. (`electron/externalUrl.cjs`, `src/utils/externalUrl.ts`)
+- **Resource limits (F5, F6, F7, F16).** At most 20 feed URLs per request, 4 concurrent fetches, in-flight coalescing, and bounded LRU caches (500 feeds, 200 articles). Each outbound fetch has one deadline that covers redirects. (`server/resourceLimits.ts`)
+- **SSRF coverage (F10, F12, F18, F22, F28, F40, F41, F52).** One address classifier for server and client, covering NAT64, 6to4, Teredo and IPv4-mapped addresses. The client refuses private and local targets before any device or browser request, and no longer retries a URL the server rejected. (`src/utils/networkAddress.ts`, `src/utils/fetchTarget.ts`)
+- **AI proxy (F26, F27, F39, F42, F53).** AI routes need a bearer token and are disabled without one. Daily quota (`AI_DAILY_LIMIT`, default 1000). Inputs are length-capped and feed text is delimited as untrusted data. The desktop app creates a per-launch token. (`server/aiGuard.ts`, `server/aiRoutes.ts`)
+- **Development exposure (F15, F19).** The server binds to `127.0.0.1` by default. Development CORS allows only local origins. Production refuses a non-loopback `HOST` without `ALLOWED_ORIGIN`. (`server/originPolicy.ts`)
+- **Lower-priority hardening (F29, F30, F31, F34, F36, F37, F38, F45, F46, F48, F49, F50, F51).**
+  - Operator `/ingestion` responses are `no-store`.
+  - Block filters match literal `|`-separated terms, not regular expressions. Regex syntax in saved filters no longer works.
+  - The OPML fallback and headline cleaning use linear patterns.
+  - A remote `DATABASE_URL` must request TLS (`sslmode=require`).
+  - Feed URLs with credentials are refused.
+  - Feed validation errors are generic.
+  - The feed list is sent by POST (GET is still accepted).
+  - Public article and story queries hide deactivated feeds and sources.
+  - The Android FileProvider shares only `cache/shared/`.
+  - Electron waits for the server's per-launch instance id on `/health`.
+
+### Added
+- **NVD API key support.** When `NVD_API_KEY` is set, the NVD CVE 2.0 adapter sends it as an `apiKey` header on every request. The key is read only on the server and is never logged or returned. (`server/ingestion/adapters/nvd.ts`, `server/ingestion/fetchFeed.ts`)
+- **Local env loading for ingestion.** `server/ingestion/loadEnv.ts` loads `.env`, then `.env.local` (which overrides it). Real process environment variables take precedence over both files.
+- **Automated ingestion scheduling.** `npm run worker:ingest` runs an immediate cycle, then refreshes due feeds at `WORKER_INTERVAL_MS` without overlapping cycles. Feed-specific intervals, bounded concurrency and failure backoff remain active.
+- **Category coverage blocks.** Cloud, IoT, AppSec, DevSecOps and Privacy now have separate dashboard blocks. Saved dashboards migrate the former combined Cloud and IoT block without discarding custom layout settings.
+- **Tests.** `tests/load-env.test.ts` (3 checks) covers env precedence, and `tests/nvd-adapter.test.ts` gained an auth-header check. `npm test` runs 167 checks, all passing.
+- `NVD_API_KEY` entry in `.env.example`.
+
+### Changed
+- `server/ingestion/run-worker.ts` and `server/ingestion/catalogCheck.ts` import the env loader before any database client, so `DATABASE_URL` and `NVD_API_KEY` are available to `worker:once`, `worker:ingest` and `catalog:check`.
+- `fetchFeedXml` accepts optional extra request headers as a fourth parameter. Only the NVD window fetch uses it. All requests still go through `safeFetchText`.
+- The navbar places topic links in their own scrollable row and moves secondary mobile actions into the menu to prevent overlap and horizontal overflow.
+- Reader and settings dialogs now provide accessible names, focus management, keyboard traps and focus restoration.
+- Category blocks now distinguish no active sources from sources that are temporarily failing.
+- Secondary text in `src/App.tsx` (section subtitles, bookmark empty state, story snippets and metadata) is theme-aware: `text-neutral-600` in light mode and `text-neutral-400` in dark mode.
+- UI text below 12px is now `text-xs`: 102 occurrences across `src/App.tsx` and 11 files in `src/components/` (`AICuratorModal`, `ArticleReaderModal`, `CreateBlockModal`, `DynamicBlockCard`, `GlobalFeedsModal`, `ManageFeedsModal`, `Navbar`, `SafeImage`, `SettingsModal`, `TickerBar`, `ToastNotificationContainer`).
+- `.env.example` and `DEVELOPMENT.md` document `NVD_API_KEY`, the `.env` / `.env.local` precedence, and the NVD key behavior.
+
+### Fixed
+- The NVD adapter could not authenticate: nothing read `NVD_API_KEY`.
+- `worker:once`, `worker:ingest` and `catalog:check` ignored `.env.local`.
+- Low-contrast secondary text: light-mode `text-neutral-400` on white measured 2.52:1 and 2.31:1 on the light page background; `text-neutral-500` on the dark page measured 4.15:1. All measured below the 4.5:1 requirement for text.
+- Category links could render a blank dashboard when no matching default block existed. The dashboard now renders the correct block and source-health message for each security topic.
+- The combined Cloud and IoT block queried Cloud data for both tabs. The blocks now query their own categories.
+- The desktop topic links shared a flex row with the header actions and overlapped at narrower widths. The links now occupy a separate row, and the mobile header no longer overflows at 390px.
+
+### Verification
+- NVD: the key is accepted (HTTP 200). The `catalog:check` NVD row is OK with 18 items. A worker sync succeeded with 17 new articles. The database holds 306 NVD articles, all linked to stories. The stories API returned HTTP 200, and 48 of its 50 stories mention CVEs.
+- `tsc --noEmit`, `npm test` (167 checks) and `npm run build` pass. The build prints an `import.meta` warning from the generated Prisma client when bundling `dist/server.cjs`. I have not investigated it.
+
+### Known issues
+- `iotsec` times out in `catalog:check` and in worker cycles. `zerodayinitiative` timed out in one run and passed in a later one.
+- NVD returns intermittent HTTP 503s. A failed feed backs off (15-minute base, doubling per failure) and keeps its previous sync point.
+- An invalid `NVD_API_KEY` makes every NVD request fail with `Invalid apiKey.`. There is no fallback to unauthenticated access.
+- Not visually verified: layout at 320px and 200% zoom, light-mode rendering, and the 12px badge sizes in the navbar.
+- Story cards are `div` elements with `onClick` (`src/App.tsx`). Keyboard reachability has not been checked.
+- Not reviewed: writing and UI-polish domains. The accessibility review covered contrast only.
+
+### Verification notes
+- Browser smoke checks covered the category links at desktop width. Malware rendered 8 stories. Cloud, AppSec, DevSecOps and Privacy showed their no-source state. IoT showed its temporary source-failure state.
+- The local Chrome smoke path verified no navbar overlap or horizontal overflow at 390px, 1024px and 1440px.
+- The current build still requires verified catalog replacements before Cloud, AppSec, DevSecOps and Privacy can display publisher content.
+
 ## [0.2.0] - 2026-11-11
 
 ### 🚀 Highlights & Major Features

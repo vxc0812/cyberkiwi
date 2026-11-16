@@ -50,7 +50,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
       >
         <Newspaper className={fallbackType === 'square' ? 'w-5 h-5 opacity-40' : 'w-10 h-10 opacity-30 mb-2'} />
         {fallbackType !== 'square' && sourceName && (
-          <span className="text-[10px] font-black tracking-widest text-neutral-400/40 uppercase font-mono">
+          <span className="text-sm font-black text-neutral-400/40">
             {sourceName}
           </span>
         )}

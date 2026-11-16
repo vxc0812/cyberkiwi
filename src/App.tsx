@@ -10,7 +10,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { GlobalFeedsModal } from './components/GlobalFeedsModal';
 import { ToastNotificationContainer } from './components/ToastNotificationContainer';
 import { CYBERSEC_DEFAULT_FEEDS } from './data/cybersecFeeds';
-import { CYBERSEC_DEFAULT_BLOCKS } from './data/cybersecBlocks';
+import { CYBERSEC_DEFAULT_BLOCKS, migrateCybersecBlocks } from './data/cybersecBlocks';
 import { DynamicBlock, NewsItem, NewsStory, RssFeed, AppSettings, BlockLayout, ToastItem } from './types';
 import { CyberkiwiApiError, createCyberkiwiApiClient, configuredApiBaseUrl, describeApiError, storyQueryForBlock, type CyberkiwiApiClient } from './services/cyberkiwiApi';
 import { storyToNewsStory, groupItemsByStory, mergeArticles } from './services/storyMapper';
@@ -48,7 +48,7 @@ export default function App() {
   // --- Persistent States ---
   const [blocks, setBlocks] = useState<DynamicBlock[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.BLOCKS);
-    return saved ? JSON.parse(saved) : CYBERSEC_DEFAULT_BLOCKS;
+      return saved ? migrateCybersecBlocks(JSON.parse(saved)) : CYBERSEC_DEFAULT_BLOCKS;
   });
 
   const [feeds, setFeeds] = useState<RssFeed[]>(() => {
@@ -225,7 +225,7 @@ export default function App() {
     // 1. Always show in-app toast for visual guarantee
     addToast({
       title: item.title,
-      message: `${item.sourceName} • ${item.contentSnippet || ''}`,
+      message: `${item.sourceName}: ${item.contentSnippet || ''}`,
       imageUrl: item.imageUrl,
       article: item,
       type: 'breaking',
@@ -872,19 +872,17 @@ export default function App() {
 
     // Keyword Filter (supports regex OR pipe syntax: e.g. "IA|AI|Gemini")
     if (block.filterKeyword) {
-      try {
-        const regex = new RegExp(block.filterKeyword, 'i');
-        list = list.filter(
-          (it) => regex.test(it.title) || regex.test(it.contentSnippet)
-        );
-      } catch (err) {
-        const kw = block.filterKeyword.toLowerCase();
-        list = list.filter(
-          (it) =>
-            it.title.toLowerCase().includes(kw) ||
-            it.contentSnippet.toLowerCase().includes(kw)
-        );
-      }
+      // Terms separated by "|" are matched as plain text. The keyword is never compiled as a regex, so a
+      // saved or imported block cannot make the filter backtrack (report F30, F45).
+      const terms = String(block.filterKeyword)
+        .split('|')
+        .map((t) => t.trim().toLowerCase().slice(0, 80))
+        .filter(Boolean)
+        .slice(0, 20);
+      list = list.filter((it) => {
+        const haystack = `${it.title} ${it.contentSnippet}`.toLowerCase();
+        return terms.some((term) => haystack.includes(term));
+      });
     }
 
     // Cluster items into unified multi-source stories
@@ -1273,7 +1271,7 @@ export default function App() {
           style={{ height: `${pullDistance}px`, opacity: Math.min(pullDistance / 45, 1) }}
           className="overflow-hidden flex items-center justify-center transition-all duration-75 pointer-events-none sticky top-16 z-30"
         >
-          <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-neutral-900/95 border border-amber-500/60 shadow-[0_0_20px_rgba(245,158,11,0.25)] text-amber-400 text-xs font-bold font-mono">
+          <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-neutral-900/95 border border-amber-500/60 shadow-[0_0_20px_rgba(245,158,11,0.25)] text-amber-400 text-sm font-bold">
             <RefreshCw
               className={`w-4 h-4 ${isPullRefreshing ? 'animate-spin' : ''}`}
               style={{ transform: isPullRefreshing ? undefined : `rotate(${pullDistance * 5}deg)` }}
@@ -1294,17 +1292,17 @@ export default function App() {
 
         {/* Archive View Header Banner */}
         {showArchiveOnly && (
-          <div className="p-4 rounded-3xl bg-amber-500/10 border border-amber-500/40 flex flex-wrap items-center justify-between gap-4 shadow-lg">
+          <div className="p-4 rounded-hero bg-amber-500/10 border border-amber-500/40 flex flex-wrap items-center justify-between gap-4 shadow-lg">
             <div className="flex items-center gap-3">
               <Archive className="w-6 h-6 text-amber-500" />
               <div>
-                <h2 className="font-extrabold text-base uppercase tracking-wider flex items-center gap-2">
+                <h2 className="font-display font-bold text-heading flex items-center gap-2">
                   {settings.language === 'pt' ? `Notícias Arquivadas / Lidas (${archivedArticleIds.size})` : `Archived / Read Articles (${archivedArticleIds.size})`}
-                  <span className="text-[10px] bg-amber-500/20 text-amber-400 font-mono px-2 py-0.5 rounded border border-amber-500/30">
+                  <span className="text-sm bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded border border-amber-500/30">
                     {settings.language === 'pt' ? 'Auto-arquivadas ao clicar' : 'Auto-archived on click'}
                   </span>
                 </h2>
-                <p className="text-xs text-neutral-400">
+                <p className={`text-sm ${settings.theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'}`}>
                   {settings.language === 'pt'
                     ? 'As notícias que você clica são guardadas aqui para manter seu feed principal limpo e focado em novidades.'
                     : 'Articles you click are preserved here to keep your main dashboard clean and focused on breaking stories.'}
@@ -1320,7 +1318,7 @@ export default function App() {
                       setArchivedArticleIds(new Set());
                     }
                   }}
-                  className="px-3 py-2 rounded-2xl text-xs font-bold uppercase tracking-wider bg-red-500/20 border border-red-500/40 text-red-400 hover:bg-red-500/30 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 rounded-card text-sm font-bold bg-red-500/20 border border-red-500/40 text-red-400 hover:bg-red-500/30 transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{settings.language === 'pt' ? 'Esvaziar Arquivo' : 'Clear Archive'}</span>
@@ -1329,7 +1327,7 @@ export default function App() {
 
               <button
                 onClick={() => setShowArchiveOnly(false)}
-                className="px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wider bg-amber-500 text-black hover:bg-amber-400 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-card text-sm font-black bg-amber-500 text-black hover:bg-amber-400 transition-colors cursor-pointer"
               >
                 {settings.language === 'pt' ? 'Voltar às Novidades' : 'Back to News'}
               </button>
@@ -1339,21 +1337,21 @@ export default function App() {
 
         {/* Bookmarks Only View Header */}
         {showBookmarksOnly && (
-          <div className={`p-4 rounded-3xl ${getAccent(settings.accentColor).bgLight} border ${getAccent(settings.accentColor).borderLight} flex items-center justify-between gap-4 shadow-lg`}>
+          <div className={`p-4 rounded-hero ${getAccent(settings.accentColor).bgLight} border ${getAccent(settings.accentColor).borderLight} flex items-center justify-between gap-4 shadow-lg`}>
             <div className="flex items-center gap-3">
               <Bookmark className={`w-6 h-6 ${getAccent(settings.accentColor).text} ${getAccent(settings.accentColor).fill}`} />
               <div>
-                <h2 className="font-extrabold text-base uppercase tracking-wider">
+                <h2 className="font-display font-bold text-heading">
                   {settings.language === 'pt' ? `Suas Matérias Salvas (${bookmarkedArticles.length})` : `Saved Bookmarks (${bookmarkedArticles.length})`}
                 </h2>
-                <p className="text-xs text-neutral-400">
+                <p className={`text-sm ${settings.theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'}`}>
                   {settings.language === 'pt' ? 'Leitura offline e artigos marcados para ler mais tarde' : 'Offline bookmarks and saved stories for later'}
                 </p>
               </div>
             </div>
             <button
               onClick={() => setShowBookmarksOnly(false)}
-              className={`px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wider ${getAccent(settings.accentColor).bg} text-black ${getAccent(settings.accentColor).bgHover} transition-colors cursor-pointer`}
+              className={`px-4 py-2 rounded-card text-sm font-black ${getAccent(settings.accentColor).bg} text-black ${getAccent(settings.accentColor).bgHover} transition-colors cursor-pointer`}
             >
               {settings.language === 'pt' ? 'Voltar ao Painel' : 'Back to Dashboard'}
             </button>
@@ -1363,10 +1361,10 @@ export default function App() {
         {/* Display Bookmarks List View if active */}
         {showBookmarksOnly ? (
           bookmarkedArticles.length === 0 ? (
-            <div className="text-center py-20 text-neutral-500 text-xs font-mono">
+            <div className={`text-center py-20 text-sm ${settings.theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'}`}>
               {settings.language === 'pt'
-                ? 'NENHUMA MATÉRIA SALVA NO SEU BANCO LOCAL. CLIQUE NO ÍCONE DE BOOKMARK PARA SALVAR NOTÍCIAS.'
-                : 'NO BOOKMARKED ARTICLES YET. CLICK THE BOOKMARK ICON ON ANY ARTICLE TO SAVE IT HERE.'}
+                ? 'Nenhuma matéria salva no seu banco local. Clique no ícone de bookmark para salvar notícias.'
+                : 'No bookmarked articles yet. Click the bookmark icon on any article to save it here.'}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1374,15 +1372,15 @@ export default function App() {
                 <div
                   key={item.id}
                   onClick={() => handleSelectArticle(item)}
-                  className={`p-5 rounded-3xl border flex flex-col justify-between group cursor-pointer transition-all ${settings.theme === 'dark' ? `bg-neutral-800 border-neutral-700 ${getAccent(settings.accentColor).borderHover}` : `bg-white border-neutral-200 ${getAccent(settings.accentColor).borderHover}`
+                  className={`p-5 rounded-hero border flex flex-col justify-between group cursor-pointer transition-all ${settings.theme === 'dark' ? `bg-neutral-800 border-neutral-700 ${getAccent(settings.accentColor).borderHover}` : `bg-white border-neutral-200 ${getAccent(settings.accentColor).borderHover}`
                     }`}
                 >
                   <div>
-                    <span className={`text-[10px] font-black uppercase ${getAccent(settings.accentColor).text} mb-2 block tracking-wider`}>{item.sourceName}</span>
-                    <h3 className={`font-bold text-sm mb-2 ${getAccent(settings.accentColor).groupTextHover} transition-colors leading-snug`}>{item.title}</h3>
-                    <p className="text-xs text-neutral-400 line-clamp-3 leading-relaxed">{item.contentSnippet}</p>
+                    <span className={`text-sm font-black ${getAccent(settings.accentColor).text} mb-2 block`}>{item.sourceName}</span>
+                    <h3 className={`font-display font-bold text-heading mb-2 ${getAccent(settings.accentColor).groupTextHover} transition-colors leading-snug`}>{item.title}</h3>
+                    <p className={`text-sm line-clamp-3 leading-relaxed ${settings.theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'}`}>{item.contentSnippet}</p>
                   </div>
-                  <div className={`pt-3 border-t mt-4 flex items-center justify-between text-[11px] font-mono text-neutral-400 ${
+                  <div className={`pt-3 border-t mt-4 flex items-center justify-between text-sm ${settings.theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'} ${
                     settings.theme === 'dark' ? 'border-neutral-700/50' : 'border-neutral-200'
                   }`}>
                     <span>{item.pubDate}</span>
@@ -1441,28 +1439,28 @@ export default function App() {
         )}
 
         {/* Bento Grid System Log Footer Bar */}
-        <footer className={`rounded-2xl p-3 border flex items-center gap-3 text-[11px] font-mono ${settings.theme === 'dark'
+        <footer className={`rounded-card p-3 border flex items-center gap-3 text-sm ${settings.theme === 'dark'
             ? 'bg-neutral-900/80 border-neutral-800 text-neutral-400'
             : 'bg-neutral-200/60 border-neutral-300 text-neutral-700'
           }`}>
-          <span className={`text-[9px] font-black ${getAccent(settings.accentColor).bg} text-black px-1.5 py-0.5 rounded tracking-widest`}>
+          <span className={`text-sm font-black ${getAccent(settings.accentColor).bg} text-black px-1.5 py-0.5 rounded`}>
             LIVE
           </span>
           <div className="overflow-hidden whitespace-nowrap text-ellipsis flex-1">
-            <span className={`${getAccent(settings.accentColor).text} font-bold`}>[CYBERKIWI ENGINE v0.2.0]</span> {apiClient && serverStories ? <>Server stories ({serverStories.length} loaded)</> : <>Syncing {feeds.filter(f => f.active).length} active feeds...</>} <span className="text-emerald-400">Online</span> • {allNewsItems.length} articles loaded • Engine: <span className={`${settings.theme === 'dark' ? 'text-white' : 'text-neutral-900'} font-bold`}>Bento Real-time Matrix</span>
+            <span className={`${getAccent(settings.accentColor).text} font-bold`}>[CyberKiwi engine v0.2.0]</span> {apiClient && serverStories ? <>Server stories ({serverStories.length} loaded)</> : <>Syncing {feeds.filter(f => f.active).length} active feeds...</>} <span className="text-emerald-400">Online</span> • {allNewsItems.length} articles loaded • Engine: <span className={`${settings.theme === 'dark' ? 'text-white' : 'text-neutral-900'} font-bold`}>Bento Real-time Matrix</span>
           </div>
         </footer>
 
         {apiClient && (
           <div className="flex flex-col items-center gap-2 py-4">
             {apiStatus.state === 'error' && (
-              <span className="text-xs text-amber-400 font-mono">{describeApiError(apiStatus.code ?? 'unknown')}</span>
+              <span className="text-sm text-amber-400">{describeApiError(apiStatus.code ?? 'unknown')}</span>
             )}
             {storiesHasMore && (
               <button
                 type="button"
                 onClick={() => void loadMoreStories()}
-                className="px-4 py-2 rounded-xl border text-xs font-bold uppercase tracking-wider border-neutral-700 hover:border-neutral-500 transition-colors"
+                className="px-4 py-2 rounded-control border text-sm font-bold border-neutral-700 hover:border-neutral-500 transition-colors"
               >
                 {settings.language === 'en' ? 'Load more stories' : 'Carregar mais histórias'}
               </button>

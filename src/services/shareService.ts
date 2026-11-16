@@ -1,6 +1,7 @@
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { normalizeExternalUrl } from '../utils/externalUrl';
 
 export interface ShareData {
   title: string;
@@ -9,7 +10,9 @@ export interface ShareData {
   dialogTitle?: string;
 }
 
-export async function shareArticle(data: ShareData): Promise<{ success: boolean; method: 'native' | 'web-share' | 'clipboard' }> {
+export async function shareArticle(input: ShareData): Promise<{ success: boolean; method: 'native' | 'web-share' | 'clipboard' }> {
+  // Only plain http(s) links are shared. Anything else is dropped rather than passed to the share sheet.
+  const data: ShareData = { ...input, url: normalizeExternalUrl(input.url) ?? '' };
   try {
     // 1. Native Capacitor (Android)
     if (Capacitor.isNativePlatform()) {

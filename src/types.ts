@@ -186,6 +186,7 @@ export interface ElectronAPI {
   setMinimizeToTray: (enabled: boolean) => Promise<boolean>;
   checkForUpdates: () => Promise<any>;
   openExternal: (url: string) => Promise<void>;
+  getAiAccessToken?: () => Promise<string | null>;
   onNavigateToArticle: (callback: (article: NewsItem) => void) => () => void;
   onRefreshFeeds: (callback: () => void) => () => void;
   onOpenSettings: (callback: () => void) => () => void;

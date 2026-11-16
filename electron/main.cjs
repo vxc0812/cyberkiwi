@@ -15,6 +15,36 @@ if (process.platform === 'win32') app.setAppUserModelId('com.cyberkiwi.client');
 if (process.platform === 'linux') app.setDesktopName('radar-rss.desktop');
 const { createAutoStart } = require('./autostart.cjs');
 const autoStart = createAutoStart(app);
+const { normalizeExternalUrl } = require('./externalUrl.cjs');
+
+/**
+ * The only path from the app to the system browser. Anything that is not a plain http(s) URL is
+ * refused, so a page or IPC message cannot launch another protocol handler through shell.openExternal.
+ */
+function openExternalSafe(url, source) {
+  const safe = normalizeExternalUrl(url);
+  if (!safe) {
+    console.warn(`[security] Refused to open external URL from ${source}`);
+    return false;
+  }
+  shell.openExternal(safe).catch((err) => console.warn('[security] openExternal failed:', err && err.message));
+  return true;
+}
+
+/** Per-launch token for the bundled server's AI routes. Set when the server starts. */
+let aiAccessToken = null;
+/** Per-launch id that the bundled server reports on /health. */
+let instanceId = null;
+
+/** True only for the app's own local server, matched by parsed hostname (not by string prefix). */
+function isLocalAppUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' && parsed.hostname === '127.0.0.1';
+  } catch {
+    return false;
+  }
+}
 
 function getAppIconPaths() {
   const appPath = app.getAppPath();
@@ -286,12 +316,19 @@ function getFreePort() {
   });
 }
 
-async function waitForServer(url, timeoutMs = 12000) {
+/**
+ * Waits until the bundled server answers /health with this launch's instance id. A bare HTTP 200 is not
+ * enough: the port is released before the server binds it, and another local process could take it (F50).
+ */
+async function waitForServer(healthUrl, expectedInstance, timeoutMs = 12000) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
     try {
-      const res = await fetch(url);
-      if (res.ok) return true;
+      const res = await fetch(healthUrl);
+      if (res.ok) {
+        const body = await res.json().catch(() => null);
+        if (body && body.instance === expectedInstance) return true;
+      }
     } catch {
       // server not up yet
     }
@@ -426,7 +463,7 @@ function setupContextMenu(window) {
         {
           label: `Pesquisar "${params.selectionText.trim().substring(0, 20)}..." no Google`,
           click: () => {
-            shell.openExternal(`https://www.google.com/search?q=${encodeURIComponent(params.selectionText.trim())}`);
+            openExternalSafe(`https://www.google.com/search?q=${encodeURIComponent(params.selectionText.trim())}`, 'context-menu-search');
           },
         }
       );
@@ -437,7 +474,7 @@ function setupContextMenu(window) {
         { type: 'separator' },
         {
           label: 'Abrir link no Navegador',
-          click: () => shell.openExternal(params.linkURL),
+          click: () => openExternalSafe(params.linkURL, 'context-menu-link'),
         },
         {
           label: 'Copiar endereço do link',
@@ -583,10 +620,12 @@ function setupIpcHandlers() {
   });
 
   ipcMain.handle('desktop:open-external', (_event, url) => {
-    if (typeof url === 'string') {
-      shell.openExternal(url);
-    }
+    // Renderer input is untrusted: only plain http(s) URLs reach the system browser.
+    return openExternalSafe(url, 'renderer-ipc');
   });
+
+  // Hands the AI access token to the app's own renderer, which sends it to the bundled server.
+  ipcMain.handle('desktop:get-ai-token', () => aiAccessToken);
 }
 
 app.whenReady().then(async () => {
@@ -683,14 +722,14 @@ app.whenReady().then(async () => {
 
   // Open external links in the system browser instead of inside the app
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openExternalSafe(url, 'window-open');
     return { action: 'deny' };
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith('http://127.0.0.1')) {
+    if (!isLocalAppUrl(url)) {
       event.preventDefault();
-      shell.openExternal(url);
+      openExternalSafe(url, 'navigation');
     }
   });
 
@@ -750,6 +789,13 @@ app.whenReady().then(async () => {
   const distDir = path.join(appPath, 'dist');
   process.env.DIST_PATH = distDir;
   process.env.PORT = String(port);
+  // Per-launch secret for the bundled server's AI routes. It is never written to disk or the bundle;
+  // only this window's renderer receives it, through the desktop:get-ai-token IPC handler.
+  aiAccessToken = require('crypto').randomBytes(32).toString('hex');
+  process.env.AI_ACCESS_TOKEN = aiAccessToken;
+  // Identifies this launch's server on /health, so readiness cannot be satisfied by another process (F50).
+  instanceId = require('crypto').randomBytes(16).toString('hex');
+  process.env.APP_INSTANCE_ID = instanceId;
 
   // Load bundled server
   try {
@@ -759,7 +805,7 @@ app.whenReady().then(async () => {
   }
 
   const serverUrl = `http://127.0.0.1:${port}`;
-  const isUp = await waitForServer(serverUrl);
+  const isUp = await waitForServer(`${serverUrl}/health`, instanceId);
 
   debugLog('Server URL:', serverUrl, 'isUp:', isUp);
 

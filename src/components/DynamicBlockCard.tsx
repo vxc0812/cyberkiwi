@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { normalizeExternalUrl } from '../utils/externalUrl';
 import {
   Sparkles,
   RefreshCw,
@@ -77,6 +78,12 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
 
   const displayItems = items.slice(0, block.itemCount);
 
+  const handleArticleCardKeyDown = (event: React.KeyboardEvent<HTMLElement>, item: NewsItem) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onSelectArticle(item);
+  };
+
   useEffect(() => {
     if (!showControls) return;
     // Menu items in DOM order. Disabled items are skipped by keyboard navigation.
@@ -143,7 +150,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
   const renderSentiment = (sentiment?: string) => {
     if (sentiment === 'positive') {
       return (
-        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-md" title={t.block.positive}>
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-md" title={t.block.positive}>
           <Smile className="w-3 h-3" />
           <span>{t.block.positive}</span>
         </span>
@@ -151,7 +158,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
     }
     if (sentiment === 'negative') {
       return (
-        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-red-400 bg-red-500/10 px-1.5 py-0.5 rounded-md" title={t.block.negative}>
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-red-400 bg-red-500/10 px-1.5 py-0.5 rounded-md" title={t.block.negative}>
           <Frown className="w-3 h-3" />
           <span>{t.block.negative}</span>
         </span>
@@ -192,22 +199,24 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
       <div className={`mt-2.5 pt-2 border-t border-dashed ${
         theme === 'dark' ? 'border-neutral-800' : 'border-neutral-200'
       }`}>
-        <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
+        <div className="flex items-center justify-between gap-2 flex-wrap text-sm">
           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-            <span className={`inline-flex items-center gap-1 font-black uppercase text-[9px] px-2 py-0.5 rounded-md ${
+            <span className={`inline-flex items-center gap-1 font-black text-sm px-2 py-0.5 rounded-md ${
               theme === 'dark' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-amber-100 text-amber-800 border border-amber-300'
             }`}>
               <Layers className="w-3 h-3" />
               <span>{t.block.sourcesCount.replace('{count}', String(story.sourcesCount))}</span>
             </span>
-            <span className="text-[10px] text-neutral-400 truncate max-w-[220px]">
-              {story.uniqueSources.map((s) => s.sourceName).join(' · ')}
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-400 max-w-[220px]">
+              {story.uniqueSources.map((s) => (
+                <span key={s.sourceName} className="truncate">{s.sourceName}</span>
+              ))}
             </span>
           </div>
 
           <button
             onClick={(e) => toggleSources(story.id, e)}
-            className={`inline-flex items-center gap-1 text-[10px] font-bold ${acc.text} hover:underline cursor-pointer shrink-0`}
+            className={`inline-flex items-center gap-1 text-sm font-bold ${acc.text} hover:underline cursor-pointer shrink-0`}
           >
             <span>{isExpanded ? t.block.hideSources : t.block.viewSources.replace('{count}', String(story.sourcesCount))}</span>
             {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -215,10 +224,10 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
         </div>
 
         {isExpanded && (
-          <div className={`mt-2 p-2 rounded-2xl border space-y-1.5 animate-in fade-in duration-150 ${
+          <div className={`mt-2 p-2 rounded-card border space-y-1.5 animate-in fade-in duration-150 ${
             theme === 'dark' ? 'bg-neutral-900/90 border-neutral-800 text-neutral-200' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
           }`}>
-            <span className="block text-[9px] font-mono font-bold uppercase tracking-wider text-neutral-400 px-1 mb-1">
+            <span className="block text-sm font-bold text-neutral-400 px-1 mb-1">
               {t.reader.storyCoverage} ({story.sourcesCount}):
             </span>
             {story.uniqueSources.map((src, idx) => {
@@ -240,7 +249,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                     };
                     onSelectArticle(fullArt);
                   }}
-                  className={`p-2 rounded-xl border flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                  className={`p-2 rounded-control border flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
                     theme === 'dark'
                       ? 'bg-neutral-950/70 border-neutral-800/80 hover:border-amber-500/40 hover:bg-neutral-900'
                       : 'bg-white border-neutral-200 hover:border-amber-500/40 hover:bg-neutral-100'
@@ -251,19 +260,19 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                       <span className={`w-3 h-3 rounded-full ${srcBadge.bg} flex items-center justify-center text-[7px] font-black text-white`}>
                         {srcBadge.name.charAt(0)}
                       </span>
-                      <span className="font-extrabold text-[10px] text-amber-500">{src.sourceName}</span>
-                      <span className="text-[9px] text-neutral-400 font-mono">• {getRelativeTime(src.timestamp)}</span>
+                      <span className="font-extrabold text-sm text-amber-500">{src.sourceName}</span>
+                      <span className="text-sm text-neutral-400 font-mono">{getRelativeTime(src.timestamp)}</span>
                     </div>
-                    <div className="text-xs font-semibold leading-snug line-clamp-1">{src.title}</div>
+                    <div className="text-sm font-semibold leading-snug line-clamp-1">{src.title}</div>
                   </div>
 
                   <a
-                    href={src.link}
+                    href={normalizeExternalUrl(src.link) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
                     title={t.block.viewOriginal}
-                    className={`p-1.5 rounded-lg border text-neutral-400 hover:text-amber-400 transition-colors cursor-pointer shrink-0 ${
+                    className={`p-1.5 rounded-chip border text-neutral-400 hover:text-amber-400 transition-colors cursor-pointer shrink-0 ${
                       theme === 'dark' ? 'hover:bg-neutral-800 border-neutral-700' : 'hover:bg-neutral-200 border-neutral-300'
                     }`}
                   >
@@ -279,7 +288,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
   };
 
   return (
-    <div className={`rounded-3xl border transition-all duration-300 overflow-hidden flex flex-col h-full shadow-xl ${
+    <div className={`rounded-hero border transition-all duration-300 overflow-hidden flex flex-col h-full shadow-xl ${
       theme === 'dark'
         ? `bg-[#0e1017]/95 border-neutral-800/90 text-neutral-100 ${acc.borderHover}`
         : `bg-white border-neutral-200 text-neutral-900 ${acc.borderHover} shadow-md`
@@ -291,15 +300,15 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
       }`}>
         <div className="flex items-center gap-3 min-w-0">
           <div className={`w-2.5 h-2.5 rounded-full ${acc.bg} shadow-xs shrink-0`} />
-          <h2 className="font-extrabold text-sm truncate flex items-center gap-2">
+          <h2 className="font-display font-bold text-heading truncate flex items-center gap-2">
             {block.title}
             {block.filterKeyword && (
-              <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded ${acc.bgLight} ${acc.textDark} border ${acc.borderLight} truncate`}>
+              <span className={`text-sm font-black px-2 py-0.5 rounded ${acc.bgLight} ${acc.textDark} border ${acc.borderLight} truncate`}>
                 {block.filterKeyword}
               </span>
             )}
           </h2>
-          <span className="text-[10px] font-mono font-bold text-neutral-400 shrink-0">
+          <span className="text-sm font-bold text-neutral-400 shrink-0">
             [{displayItems.length}]
           </span>
         </div>
@@ -313,12 +322,12 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
             aria-expanded={showControls}
             aria-controls={`block-controls-${block.id}`}
             onClick={() => setShowControls((open) => !open)}
-            className={`p-1.5 rounded-xl transition-colors ${theme === 'dark' ? 'hover:bg-neutral-700 text-neutral-300' : 'hover:bg-neutral-100 text-neutral-700'}`}
+            className={`p-1.5 rounded-control transition-colors ${theme === 'dark' ? 'hover:bg-neutral-700 text-neutral-300' : 'hover:bg-neutral-100 text-neutral-700'}`}
           >
             <MoreHorizontal className="w-4 h-4" />
           </button>
           {showControls && (
-            <div id={`block-controls-${block.id}`} className={`absolute top-full right-4 mt-2 z-30 min-w-44 rounded-xl border p-1 shadow-xl ${theme === 'dark' ? 'border-neutral-700 bg-neutral-900' : 'border-neutral-200 bg-white'}`}>
+            <div id={`block-controls-${block.id}`} className={`absolute top-full right-4 mt-2 z-30 min-w-44 rounded-control border p-1 shadow-xl ${theme === 'dark' ? 'border-neutral-700 bg-neutral-900' : 'border-neutral-200 bg-white'}`}>
               <div className="flex items-center gap-1 p-1" aria-label="Layout">
                 {([
                   ['hero', Columns, t.createBlock.layouts.hero],
@@ -333,16 +342,16 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                     role="menuitemradio"
                     aria-checked={block.layout === layout}
                     onClick={() => { onUpdateBlockLayout(layout); setShowControls(false); }}
-                    className={`p-1 rounded-lg ${block.layout === layout ? `${acc.bg} text-black` : theme === 'dark' ? 'text-neutral-300 hover:bg-neutral-800' : 'text-neutral-600 hover:bg-neutral-100'}`}
+                    className={`p-1 rounded-chip ${block.layout === layout ? `${acc.bg} text-black` : theme === 'dark' ? 'text-neutral-300 hover:bg-neutral-800' : 'text-neutral-600 hover:bg-neutral-100'}`}
                   >
                     <Icon className="w-3.5 h-3.5" />
                   </button>
                 ))}
               </div>
-              <button type="button" onClick={() => { onRefreshBlock(); setShowControls(false); }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-amber-500/10">{t.block.refresh}</button>
-              <button type="button" onClick={() => { onEditBlock(); setShowControls(false); }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-amber-500/10">{t.block.edit}</button>
-              <button type="button" onClick={() => { onGenerateAISummary(); setShowControls(false); }} disabled={isGeneratingAI || displayItems.length === 0} className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-amber-500/10 disabled:opacity-50">{isGeneratingAI ? t.block.generatingSummary : t.block.aiSummary}</button>
-              <button type="button" onClick={() => { onDeleteBlock(); setShowControls(false); }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-400 hover:bg-red-500/10">{t.block.remove}</button>
+              <button type="button" onClick={() => { onRefreshBlock(); setShowControls(false); }} className="w-full rounded-chip px-3 py-2 text-left text-sm font-semibold hover:bg-amber-500/10">{t.block.refresh}</button>
+              <button type="button" onClick={() => { onEditBlock(); setShowControls(false); }} className="w-full rounded-chip px-3 py-2 text-left text-sm font-semibold hover:bg-amber-500/10">{t.block.edit}</button>
+              <button type="button" onClick={() => { onGenerateAISummary(); setShowControls(false); }} disabled={isGeneratingAI || displayItems.length === 0} className="w-full rounded-chip px-3 py-2 text-left text-sm font-semibold hover:bg-amber-500/10 disabled:opacity-50">{isGeneratingAI ? t.block.generatingSummary : t.block.aiSummary}</button>
+              <button type="button" onClick={() => { onDeleteBlock(); setShowControls(false); }} className="w-full rounded-chip px-3 py-2 text-left text-sm font-semibold text-red-400 hover:bg-red-500/10">{t.block.remove}</button>
             </div>
           )}
         </div>
@@ -350,7 +359,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
 
       {/* AI Digest Drawer Banner if generated */}
       {block.aiSummary && (
-        <div className={`p-4 border-b transition-all text-xs ${
+        <div className={`p-4 border-b transition-all text-sm ${
           theme === 'dark' ? 'bg-purple-950/30 border-purple-800/40 text-purple-200' : 'bg-purple-50 border-purple-200 text-purple-900'
         }`}>
           <div className={`flex items-center justify-between mb-2 font-bold ${
@@ -362,7 +371,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
             </span>
             <button
               onClick={() => setShowSummary(!showSummary)}
-              className={`text-[11px] underline cursor-pointer ${
+              className={`text-sm underline cursor-pointer ${
                 theme === 'dark' ? 'text-purple-400 hover:text-purple-200' : 'text-purple-700 hover:text-purple-500'
               }`}
             >
@@ -370,7 +379,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
             </button>
           </div>
           {showSummary && (
-            <div className={`max-w-none whitespace-pre-wrap leading-relaxed text-xs ${
+            <div className={`max-w-none whitespace-pre-wrap leading-relaxed text-sm ${
               theme === 'dark' ? 'prose prose-invert' : ''
             }`}>
               {block.aiSummary}
@@ -385,7 +394,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
           <div className="py-8 space-y-4">
             {/* Loading Skeleton */}
             <div className="flex items-center gap-3 animate-pulse">
-              <div className={`w-20 h-20 rounded-xl ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
+              <div className={`w-20 h-20 rounded-control ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
               <div className="flex-1 space-y-2">
                 <div className={`h-3 w-16 rounded ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
                 <div className={`h-4 w-full rounded ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
@@ -394,7 +403,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
               </div>
             </div>
             <div className="flex items-center gap-3 animate-pulse">
-              <div className={`w-20 h-20 rounded-xl ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
+              <div className={`w-20 h-20 rounded-control ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
               <div className="flex-1 space-y-2">
                 <div className={`h-3 w-20 rounded ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
                 <div className={`h-4 w-full rounded ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
@@ -402,7 +411,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
               </div>
             </div>
             <div className="flex items-center gap-3 animate-pulse">
-              <div className={`w-20 h-20 rounded-xl ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
+              <div className={`w-20 h-20 rounded-control ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
               <div className="flex-1 space-y-2">
                 <div className={`h-3 w-14 rounded ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
                 <div className={`h-4 w-5/6 rounded ${theme === 'dark' ? 'bg-neutral-800' : 'bg-neutral-200'}`} />
@@ -411,11 +420,11 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
             </div>
             <div className="flex items-center justify-center gap-2 pt-2">
               <RefreshCw className="w-4 h-4 animate-spin text-amber-500" />
-              <span className="text-[11px] font-mono text-neutral-400">{t.block.generatingSummary}</span>
+              <span className="text-sm text-neutral-400">{t.block.generatingSummary}</span>
             </div>
           </div>
         ) : displayItems.length === 0 ? (
-          <div className="py-12 text-center text-zinc-500 text-xs">
+          <div className="py-12 text-center text-zinc-500 text-sm">
             {t.block[emptyKey]}
           </div>
         ) : (
@@ -429,7 +438,11 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                   return (
                     <div 
                       onClick={() => onSelectArticle(displayItems[0])}
-                      className={`md:col-span-7 group cursor-pointer rounded-2xl overflow-hidden border ${
+                      onKeyDown={(event) => handleArticleCardKeyDown(event, displayItems[0])}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${t.block.readArticle}: ${displayItems[0].title}`}
+                      className={`md:col-span-7 group cursor-pointer rounded-card overflow-hidden border ${
                         theme === 'dark'
                           ? 'border-amber-500/80 bg-[#131520] shadow-[0_0_25px_rgba(245,158,11,0.15)] hover:border-amber-400'
                           : 'border-amber-500/80 bg-white shadow-lg hover:border-amber-500'
@@ -437,7 +450,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                     >
                       <div>
                         {displayItems[0].imageUrl ? (
-                          <div className={`relative aspect-video rounded-xl overflow-hidden mb-3 ${
+                          <div className={`relative aspect-video rounded-control overflow-hidden mb-3 ${
                           theme === 'dark' ? 'bg-neutral-950' : 'bg-neutral-200'
                         }`}>
                             <SafeImage 
@@ -451,10 +464,10 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                                 ? 'bg-neutral-950/80 border border-neutral-700/60'
                                 : 'bg-white/80 border border-neutral-300/60'
                             }`}>
-                              <span className={`w-3.5 h-3.5 rounded-full ${source.bg} flex items-center justify-center text-[8px] font-black text-white`}>
+                              <span className={`w-3.5 h-3.5 rounded-full ${source.bg} flex items-center justify-center text-sm font-black text-white`}>
                                 {source.name.charAt(0)}
                               </span>
-                              <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                              <span className={`text-sm font-bold ${
                                 theme === 'dark' ? 'text-neutral-100' : 'text-neutral-800'
                               }`}>
                                 {source.name}
@@ -464,24 +477,24 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         ) : (
                           <div className="flex items-center justify-between mb-2">
                             <div className="flex items-center gap-1.5">
-                              <span className={`w-4 h-4 rounded-full ${source.bg} flex items-center justify-center text-[8px] font-black text-white`}>
+                              <span className={`w-4 h-4 rounded-full ${source.bg} flex items-center justify-center text-sm font-black text-white`}>
                                 {source.name.charAt(0)}
                               </span>
-                              <span className="text-[11px] font-bold text-neutral-200 uppercase tracking-wider">
+                              <span className="text-sm font-bold text-neutral-200">
                                 {source.name}
                               </span>
                             </div>
                             {renderSentiment(displayItems[0].sentiment)}
                           </div>
                         )}
-                        <h3 className={`font-extrabold text-base leading-snug transition-colors mb-2 ${
+                        <h3 className={`font-display font-bold text-heading leading-snug transition-colors mb-2 ${
                           theme === 'dark'
                             ? 'text-neutral-100 group-hover:text-amber-400'
                             : 'text-neutral-900 group-hover:text-amber-600'
                         }`}>
                           {displayItems[0].title}
                         </h3>
-                        <p className={`text-xs line-clamp-2 leading-relaxed mb-2 ${
+                        <p className={`text-sm line-clamp-2 leading-relaxed mb-2 ${
                           theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'
                         }`}>
                           {displayItems[0].contentSnippet}
@@ -491,14 +504,14 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         <div className={`mt-2 pt-2 border-t flex items-center gap-2 ${
                           theme === 'dark' ? 'border-neutral-800/60' : 'border-neutral-200'
                         }`}>
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-extrabold tracking-wide shrink-0 ${
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-sm font-extrabold tracking-wide shrink-0 ${
                             theme === 'dark'
                               ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-400'
                               : 'bg-emerald-100 border-emerald-300 text-emerald-700'
                           }`}>
                             {t.block.aiSummary}
                           </span>
-                          <span className={`text-[11px] truncate ${
+                          <span className={`text-sm truncate ${
                             theme === 'dark' ? 'text-neutral-300' : 'text-neutral-700'
                           }`}>
                             {displayItems[0].contentSnippet}
@@ -508,16 +521,16 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         {renderMultiSourceWidget(displayItems[0])}
                       </div>
 
-                      <div className={`flex items-center justify-between text-[11px] pt-3 mt-2 border-t ${
+                      <div className={`flex items-center justify-between text-sm pt-3 mt-2 border-t ${
                         theme === 'dark'
                           ? 'text-neutral-400 border-neutral-800/50'
                           : 'text-neutral-600 border-neutral-200'
                       }`}>
-                        <span className="flex items-center gap-1 font-mono text-[10px]">
+                        <span className="flex items-center gap-1 text-sm">
                           <Clock className="w-3 h-3 text-neutral-500" />
                           {getRelativeTime(displayItems[0].timestamp)}
                           {archivedIds.has(displayItems[0].id) && (
-                            <span className="ml-1 text-[9px] font-black text-amber-400 bg-amber-500/20 px-1.5 py-0.2 rounded border border-amber-500/30">
+                            <span className="ml-1 text-sm font-black text-amber-400 bg-amber-500/20 px-1.5 py-0.2 rounded border border-amber-500/30">
                               {t.block.archived}
                             </span>
                           )}
@@ -529,6 +542,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                                 e.stopPropagation();
                                 onToggleArchive(displayItems[0]);
                               }}
+                              aria-label={archivedIds.has(displayItems[0].id) ? t.archive.unarchive : t.block.archive}
                               title={archivedIds.has(displayItems[0].id) ? t.archive.unarchive : t.block.archive}
                               className="p-1 hover:text-amber-400 transition-colors cursor-pointer"
                             >
@@ -544,6 +558,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                                 url: displayItems[0].link,
                               });
                             }}
+                            aria-label={t.block.share}
                             title={t.block.share}
                             className="p-1 hover:text-amber-400 transition-colors cursor-pointer"
                           >
@@ -554,6 +569,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                               e.stopPropagation();
                               onToggleBookmark(displayItems[0]);
                             }}
+                            aria-label={t.block.bookmark}
                             title={t.block.bookmark}
                             className={`p-1 ${acc.textHover} transition-colors cursor-pointer`}
                           >
@@ -573,7 +589,11 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                       <div
                         key={item.id}
                         onClick={() => onSelectArticle(item)}
-                        className={`p-3 rounded-2xl border transition-all cursor-pointer group flex items-center justify-between gap-3 ${
+                        onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${t.block.readArticle}: ${item.title}`}
+                        className={`p-3 rounded-card border transition-all cursor-pointer group flex items-center justify-between gap-3 ${
                           theme === 'dark'
                             ? 'bg-[#131520]/80 border-neutral-800/80 hover:border-amber-500/60 hover:shadow-md'
                             : 'bg-neutral-50 border-neutral-200 hover:border-amber-500/60'
@@ -585,7 +605,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                               <span className={`w-3 h-3 rounded-full ${source.bg} flex items-center justify-center text-[7px] font-black text-white`}>
                                 {source.name.charAt(0)}
                               </span>
-                              <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                              <span className={`text-sm font-bold ${
                                 theme === 'dark'
                                   ? 'text-neutral-300 group-hover:text-amber-400'
                                   : 'text-neutral-600 group-hover:text-amber-600'
@@ -593,17 +613,17 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                                 {source.name}
                               </span>
                               {(item as NewsStory).isCluster && (item as NewsStory).sourcesCount > 1 && (
-                                <span className="inline-flex items-center gap-0.5 text-[8px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                                <span className="inline-flex items-center gap-0.5 text-sm font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
                                   <Layers className="w-2.5 h-2.5" />
                                   {(item as NewsStory).sourcesCount} {t.block.sources}
                                 </span>
                               )}
                             </div>
-                            <span className="text-[10px] font-mono text-neutral-400">
+                            <span className="text-sm text-neutral-400">
                               {getRelativeTime(item.timestamp)}
                             </span>
                           </div>
-                          <h4 className={`font-bold text-xs leading-snug line-clamp-2 ${
+                          <h4 className={`font-bold text-sm leading-snug line-clamp-2 ${
                             theme === 'dark'
                               ? 'text-neutral-100 group-hover:text-amber-400'
                               : 'text-neutral-900 group-hover:text-amber-600'
@@ -612,7 +632,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                           </h4>
                         </div>
                         {item.imageUrl && (
-                          <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 bg-neutral-950 border border-neutral-800/40">
+                          <div className="w-14 h-14 rounded-control overflow-hidden shrink-0 bg-neutral-950 border border-neutral-800/40">
                             <SafeImage
                               src={item.imageUrl}
                               alt={item.title}
@@ -639,7 +659,11 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                       <div
                         key={item.id}
                         onClick={() => onSelectArticle(item)}
-                        className={`p-3 rounded-2xl border transition-all cursor-pointer group flex items-center justify-between gap-3 ${
+                        onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${t.block.readArticle}: ${item.title}`}
+                        className={`p-3 rounded-card border transition-all cursor-pointer group flex items-center justify-between gap-3 ${
                           theme === 'dark'
                             ? 'bg-[#131520]/80 border-neutral-800/80 hover:border-amber-500/60 hover:shadow-md'
                             : 'bg-neutral-50 border-neutral-200 hover:border-amber-500/60'
@@ -651,7 +675,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                               <span className={`w-3 h-3 rounded-full ${source.bg} flex items-center justify-center text-[7px] font-black text-white`}>
                                 {source.name.charAt(0)}
                               </span>
-                              <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                              <span className={`text-sm font-bold ${
                                 theme === 'dark'
                                   ? 'text-neutral-300 group-hover:text-amber-400'
                                   : 'text-neutral-600 group-hover:text-amber-600'
@@ -659,17 +683,17 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                                 {source.name}
                               </span>
                               {(item as NewsStory).isCluster && (item as NewsStory).sourcesCount > 1 && (
-                                <span className="inline-flex items-center gap-0.5 text-[8px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                                <span className="inline-flex items-center gap-0.5 text-sm font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
                                   <Layers className="w-2.5 h-2.5" />
                                   {(item as NewsStory).sourcesCount} {t.block.sources}
                                 </span>
                               )}
                             </div>
-                            <span className="text-[10px] font-mono text-neutral-400">
+                            <span className="text-sm text-neutral-400">
                               {getRelativeTime(item.timestamp)}
                             </span>
                           </div>
-                          <h4 className={`font-bold text-xs leading-snug line-clamp-2 ${
+                          <h4 className={`font-bold text-sm leading-snug line-clamp-2 ${
                             theme === 'dark'
                               ? 'text-neutral-100 group-hover:text-amber-400'
                               : 'text-neutral-900 group-hover:text-amber-600'
@@ -678,7 +702,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                           </h4>
                         </div>
                         {item.imageUrl && (
-                          <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-neutral-950 border border-neutral-800/40">
+                          <div className="w-12 h-12 rounded-control overflow-hidden shrink-0 bg-neutral-950 border border-neutral-800/40">
                             <SafeImage
                               src={item.imageUrl}
                               alt={item.title}
@@ -705,7 +729,11 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                     <div
                       key={item.id}
                       onClick={() => onSelectArticle(item)}
-                      className={`rounded-2xl border p-3.5 flex flex-col justify-between group cursor-pointer transition-all duration-200 ${
+                      onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${t.block.readArticle}: ${item.title}`}
+                      className={`rounded-card border p-3.5 flex flex-col justify-between group cursor-pointer transition-all duration-200 ${
                         theme === 'dark'
                           ? isFirst
                             ? 'bg-[#141520] border-amber-500/80 shadow-[0_0_20px_rgba(245,158,11,0.15)] hover:border-amber-400'
@@ -717,7 +745,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                     >
                       <div>
                         {item.imageUrl && (
-                          <div className={`aspect-video w-full rounded-xl overflow-hidden mb-2.5 ${
+                          <div className={`aspect-video w-full rounded-control overflow-hidden mb-2.5 ${
                             theme === 'dark' ? 'bg-neutral-950' : 'bg-neutral-200'
                           }`}>
                             <SafeImage 
@@ -730,10 +758,10 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         )}
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className={`w-3.5 h-3.5 rounded-full ${source.bg} flex items-center justify-center text-[8px] font-black text-white shrink-0`}>
+                            <span className={`w-3.5 h-3.5 rounded-full ${source.bg} flex items-center justify-center text-sm font-black text-white shrink-0`}>
                               {source.name.charAt(0)}
                             </span>
-                            <span className={`text-[10px] font-bold uppercase tracking-wider truncate ${
+                            <span className={`text-sm font-bold truncate ${
                               theme === 'dark'
                                 ? 'text-neutral-400 group-hover:text-amber-400'
                                 : 'text-neutral-600 group-hover:text-amber-600'
@@ -744,23 +772,23 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                           {renderSentiment(item.sentiment)}
                         </div>
 
-                        <h4 className={`font-extrabold text-xs leading-snug line-clamp-3 mb-2 ${
+                        <h4 className={`font-extrabold text-sm leading-snug line-clamp-3 mb-2 ${
                           theme === 'dark'
                             ? 'text-neutral-100 group-hover:text-amber-400'
                             : 'text-neutral-900 group-hover:text-amber-600'
                         }`}>
                           {item.title}
                         </h4>
-                        <p className="text-[11px] text-neutral-400 line-clamp-2 leading-relaxed">
+                        <p className="text-sm text-neutral-400 line-clamp-2 leading-relaxed">
                           {item.contentSnippet}
                         </p>
                         {renderMultiSourceWidget(item)}
                       </div>
 
-                      <div className={`flex items-center justify-between text-[10px] text-neutral-400 pt-3 mt-2 border-t ${
+                      <div className={`flex items-center justify-between text-sm text-neutral-400 pt-3 mt-2 border-t ${
                         theme === 'dark' ? 'border-neutral-800/40' : 'border-neutral-200'
                       }`}>
-                        <span className="flex items-center gap-1 font-mono">
+                        <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3 text-neutral-500" />
                           {getRelativeTime(item.timestamp)}
                         </span>
@@ -774,6 +802,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                                 url: item.link,
                               });
                             }}
+                            aria-label={t.block.share}
                             title={t.block.share}
                             className="p-1 hover:text-amber-400 transition-colors cursor-pointer"
                           >
@@ -784,6 +813,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                               e.stopPropagation();
                               onToggleBookmark(item);
                             }}
+                            aria-label={t.block.bookmark}
                             title={t.block.bookmark}
                             className={`p-1 ${acc.textHover} transition-colors cursor-pointer`}
                           >
@@ -804,14 +834,18 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                   <div
                     key={item.id}
                     onClick={() => onSelectArticle(item)}
-                    className={`p-3 rounded-2xl border flex items-center justify-between gap-4 group cursor-pointer transition-all ${
+                    onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${t.block.readArticle}: ${item.title}`}
+                    className={`p-3 rounded-card border flex items-center justify-between gap-4 group cursor-pointer transition-all ${
                       theme === 'dark'
                         ? 'bg-[#13141c]/80 border-neutral-800/80 hover:border-amber-500/60'
                         : 'bg-white border-neutral-200 hover:border-amber-500/60'
                     }`}
                   >
                     {item.imageUrl && (
-                      <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-neutral-950 border border-neutral-800/40 hidden sm:block">
+                      <div className="w-16 h-16 rounded-control overflow-hidden shrink-0 bg-neutral-950 border border-neutral-800/40 hidden sm:block">
                         <SafeImage
                           src={item.imageUrl}
                           alt={item.title}
@@ -823,18 +857,18 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                     )}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[10px] font-bold text-amber-500">
+                        <span className="text-sm font-bold text-amber-500">
                           {item.sourceName}
                         </span>
-                        <span className="text-[10px] text-zinc-400">
-                          • {getRelativeTime(item.timestamp)}
+                        <span className="text-sm text-zinc-400">
+                          {getRelativeTime(item.timestamp)}
                         </span>
                         {renderSentiment(item.sentiment)}
                       </div>
-                      <h4 className="font-bold text-xs sm:text-sm group-hover:text-amber-500 transition-colors truncate">
+                      <h4 className="font-bold text-sm sm:text-sm group-hover:text-amber-500 transition-colors truncate">
                         {item.title}
                       </h4>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                      <p className="text-sm text-zinc-500 dark:text-zinc-400 truncate">
                         {item.contentSnippet}
                       </p>
                       {renderMultiSourceWidget(item)}
@@ -850,6 +884,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                             url: item.link,
                           });
                         }}
+                        aria-label={t.block.share}
                         title={t.block.share}
                         className="p-1.5 hover:text-amber-500 transition-colors cursor-pointer"
                       >
@@ -860,6 +895,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                           e.stopPropagation();
                           onToggleBookmark(item);
                         }}
+                        aria-label={t.block.bookmark}
                         title={t.block.bookmark}
                         className="p-1.5 hover:text-amber-500 transition-colors cursor-pointer"
                       >
@@ -880,29 +916,33 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                   <div
                     key={item.id}
                     onClick={() => onSelectArticle(item)}
-                    className="py-2 px-1 flex items-center justify-between gap-3 group cursor-pointer hover:bg-amber-500/5 rounded-lg transition-colors"
+                    onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${t.block.readArticle}: ${item.title}`}
+                    className="py-2 px-1 flex items-center justify-between gap-3 group cursor-pointer hover:bg-amber-500/5 rounded-chip transition-colors"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                      <span className={`text-[10px] font-bold shrink-0 ${
+                      <span className={`text-sm font-bold shrink-0 ${
                         theme === 'dark' ? 'text-zinc-400' : 'text-neutral-600'
                       }`}>
                         [{item.sourceName}]
                       </span>
-                      <h4 className={`font-medium text-xs truncate group-hover:text-amber-500 ${
+                      <h4 className={`font-medium text-sm truncate group-hover:text-amber-500 ${
                         theme === 'dark' ? 'text-neutral-200' : 'text-neutral-800'
                       }`}>
                         {item.title}
                       </h4>
                       {(item as NewsStory).isCluster && (item as NewsStory).sourcesCount > 1 && (
-                        <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-sm font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0">
                           <Layers className="w-2.5 h-2.5" />
                           {(item as NewsStory).sourcesCount} {t.block.sources}
                         </span>
                       )}
                     </div>
 
-                    <div className={`flex items-center gap-2 shrink-0 text-[10px] ${
+                    <div className={`flex items-center gap-2 shrink-0 text-sm ${
                       theme === 'dark' ? 'text-zinc-500' : 'text-neutral-500'
                     }`}>
                       <span>{getRelativeTime(item.timestamp)}</span>
@@ -915,6 +955,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                             url: item.link,
                           });
                         }}
+                        aria-label={t.block.share}
                         title={t.block.share}
                         className="hover:text-amber-500 transition-colors cursor-pointer"
                       >
@@ -925,6 +966,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                           e.stopPropagation();
                           onToggleBookmark(item);
                         }}
+                        aria-label={t.block.bookmark}
                         title={t.block.bookmark}
                         className="hover:text-amber-500 transition-colors cursor-pointer"
                       >
@@ -943,7 +985,11 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                   <div
                     key={item.id}
                     onClick={() => onSelectArticle(item)}
-                    className={`w-64 p-3 rounded-xl border shrink-0 flex flex-col justify-between group cursor-pointer transition-all ${
+                    onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${t.block.readArticle}: ${item.title}`}
+                    className={`w-64 p-3 rounded-control border shrink-0 flex flex-col justify-between group cursor-pointer transition-all ${
                       theme === 'dark'
                         ? 'bg-zinc-950/70 border-zinc-800 hover:border-amber-500/40'
                         : 'bg-zinc-50 border-zinc-200 hover:border-amber-500/40'
@@ -951,21 +997,21 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                   >
                     <div>
                       <div className="flex items-center justify-between gap-1 mb-1">
-                        <span className="text-[10px] font-bold text-amber-500 truncate">
+                        <span className="text-sm font-bold text-amber-500 truncate">
                           {item.sourceName}
                         </span>
                         {(item as NewsStory).isCluster && (item as NewsStory).sourcesCount > 1 && (
-                          <span className="inline-flex items-center gap-0.5 text-[8px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0">
+                          <span className="inline-flex items-center gap-0.5 text-sm font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0">
                             <Layers className="w-2.5 h-2.5" />
                             {(item as NewsStory).sourcesCount} {t.block.sources}
                           </span>
                         )}
                       </div>
-                      <h4 className="font-bold text-xs line-clamp-2 group-hover:text-amber-500">
+                      <h4 className="font-bold text-sm line-clamp-2 group-hover:text-amber-500">
                         {item.title}
                       </h4>
                     </div>
-                    <span className="text-[10px] text-zinc-400 mt-2 block">
+                    <span className="text-sm text-zinc-400 mt-2 block">
                       {getRelativeTime(item.timestamp)}
                     </span>
                   </div>

@@ -3,6 +3,7 @@ import { X, Sparkles, Loader2, ArrowRight } from 'lucide-react';
 import { DynamicBlock } from '../types';
 import { curateBlockWithAi } from '../services/apiAdapter';
 import { Language, getTranslation } from '../i18n/translations';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 interface AICuratorModalProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ export const AICuratorModal: React.FC<AICuratorModalProps> = ({
   const [prompt, setPrompt] = useState<string>('');
   const [isCurating, setIsCurating] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const modalRef = useModalFocus<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -63,7 +65,7 @@ export const AICuratorModal: React.FC<AICuratorModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className={`w-full max-w-lg rounded-3xl border shadow-2xl overflow-hidden flex flex-col ${
+      <div ref={modalRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ai-curator-modal-title" className={`w-full max-w-lg rounded-hero border shadow-2xl overflow-hidden flex flex-col ${
         theme === 'dark' ? 'bg-neutral-900 border-neutral-700 text-neutral-100' : 'bg-white border-neutral-300 text-neutral-900'
       }`}>
         
@@ -73,13 +75,14 @@ export const AICuratorModal: React.FC<AICuratorModalProps> = ({
         }`}>
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-orange-500" />
-            <h3 className="font-black text-sm uppercase tracking-wider text-orange-500">
+            <h3 id="ai-curator-modal-title" className="font-display font-bold text-heading text-orange-500">
               {t.aiCurator.title} ({t.aiCurator.poweredBy})
             </h3>
           </div>
           <button
             onClick={onClose}
-            className={`p-1.5 rounded-xl border transition-colors cursor-pointer ${
+            aria-label={t.aiCurator.title}
+            className={`p-1.5 rounded-control border transition-colors cursor-pointer ${
               theme === 'dark' ? 'hover:bg-neutral-800 border-neutral-700 text-neutral-300' : 'hover:bg-neutral-200 border-neutral-300 text-neutral-700'
             }`}
           >
@@ -89,17 +92,18 @@ export const AICuratorModal: React.FC<AICuratorModalProps> = ({
 
         {/* Form Body */}
         <div className="p-6 space-y-4">
-          <p className="text-xs text-neutral-400 leading-relaxed font-sans">
+          <p className="text-sm text-neutral-400 leading-relaxed font-sans">
             {t.aiCurator.subtitle}
           </p>
 
           <div>
             <textarea
               rows={3}
+              aria-label={t.aiCurator.title}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder={t.aiCurator.placeholder}
-              className={`w-full p-3.5 text-xs font-mono rounded-2xl border outline-none resize-none ${
+              className={`w-full p-3.5 text-sm rounded-card border resize-none ${
                 theme === 'dark' ? 'bg-neutral-950 border-neutral-800 focus:border-orange-500' : 'bg-neutral-50 border-neutral-200'
               }`}
             />
@@ -107,7 +111,7 @@ export const AICuratorModal: React.FC<AICuratorModalProps> = ({
 
           {/* Example Prompt Chips */}
           <div>
-            <span className="block text-[10px] font-black uppercase text-neutral-400 tracking-widest mb-2">
+            <span className="block text-sm font-black text-neutral-400 mb-2">
               {t.aiCurator.exampleTitle}
             </span>
             <div className="space-y-1.5">
@@ -119,7 +123,7 @@ export const AICuratorModal: React.FC<AICuratorModalProps> = ({
                     setPrompt(ex);
                     handleCurate(ex);
                   }}
-                  className={`w-full text-left p-2.5 rounded-2xl border text-[11px] font-bold transition-all flex items-center justify-between group cursor-pointer ${
+                  className={`w-full text-left p-2.5 rounded-card border text-sm font-bold transition-all flex items-center justify-between group cursor-pointer ${
                     theme === 'dark'
                       ? 'bg-neutral-950/60 border-neutral-800 hover:border-orange-500/50 hover:bg-neutral-800'
                       : 'bg-neutral-50 border-neutral-200 hover:border-orange-500/50'
@@ -133,7 +137,7 @@ export const AICuratorModal: React.FC<AICuratorModalProps> = ({
           </div>
 
           {errorMsg && (
-            <p className="text-xs text-red-400 font-bold">
+            <p className="text-sm text-red-400 font-bold">
               {errorMsg}
             </p>
           )}
@@ -143,7 +147,7 @@ export const AICuratorModal: React.FC<AICuratorModalProps> = ({
             <button
               onClick={() => handleCurate()}
               disabled={isCurating || !prompt.trim()}
-              className="w-full py-3.5 px-4 rounded-2xl font-black uppercase tracking-wider text-xs bg-orange-500 hover:bg-orange-400 text-black shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3.5 px-4 rounded-card font-black text-sm bg-orange-500 hover:bg-orange-400 text-black shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               {isCurating ? (
                 <>

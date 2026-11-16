@@ -59,14 +59,50 @@ export const CYBERSEC_DEFAULT_BLOCKS: DynamicBlock[] = [
     accentColor: 'cyan',
   },
   {
-    id: 'cloud-iot',
-    title: '☁️ Cloud & IoT Security',
+    id: 'cloud-security',
+    title: '☁️ Cloud Security',
     categoryFilter: 'cloud',
-    feedIds: ['cloudsec', 'iotsec'],
     layout: 'grid',
     itemCount: 6,
     autoRefreshSec: 1800,
     accentColor: 'amber',
+  },
+  {
+    id: 'iot-security',
+    title: '📡 IoT Security',
+    categoryFilter: 'iot',
+    feedIds: ['iotsec'],
+    layout: 'grid',
+    itemCount: 6,
+    autoRefreshSec: 1800,
+    accentColor: 'amber',
+  },
+  {
+    id: 'appsec',
+    title: '🛡️ Application Security',
+    categoryFilter: 'appsec',
+    layout: 'list',
+    itemCount: 8,
+    autoRefreshSec: 1800,
+    accentColor: 'blue',
+  },
+  {
+    id: 'devsecops',
+    title: '⚙️ DevSecOps',
+    categoryFilter: 'devsecops',
+    layout: 'list',
+    itemCount: 8,
+    autoRefreshSec: 1800,
+    accentColor: 'purple',
+  },
+  {
+    id: 'privacy',
+    title: '🔒 Privacy & Data Protection',
+    categoryFilter: 'privacy',
+    layout: 'list',
+    itemCount: 8,
+    autoRefreshSec: 1800,
+    accentColor: 'emerald',
   },
   {
     id: 'cert-alerts',
@@ -97,3 +133,40 @@ export const CYBERSEC_DEFAULT_BLOCKS: DynamicBlock[] = [
     accentColor: 'violet',
   },
 ];
+
+/**
+ * Updates saved pre-beta dashboards without discarding user-created blocks.
+ * The original catalog combined Cloud and IoT into one Cloud-filtered block,
+ * which made the IoT tab query the wrong category. New coverage blocks are
+ * appended only to saved CyberKiwi defaults, not arbitrary custom dashboards.
+ */
+export function migrateCybersecBlocks(blocks: DynamicBlock[]): DynamicBlock[] {
+  if (!blocks.some((block) => block.id === 'breaking-vulns')) return blocks;
+
+  const migrated = blocks.flatMap((block) => {
+    if (block.id !== 'cloud-iot') return [block];
+    return [
+      {
+        ...block,
+        id: 'cloud-security',
+        title: '☁️ Cloud Security',
+        categoryFilter: 'cloud',
+        feedIds: undefined,
+      },
+      {
+        ...block,
+        id: 'iot-security',
+        title: '📡 IoT Security',
+        categoryFilter: 'iot',
+        feedIds: ['iotsec'],
+      },
+    ];
+  });
+  const existingCategories = new Set(migrated.map((block) => block.categoryFilter));
+  const missingCoverage = CYBERSEC_DEFAULT_BLOCKS.filter((block) =>
+    ['appsec', 'devsecops', 'privacy'].includes(block.categoryFilter ?? '') &&
+    !existingCategories.has(block.categoryFilter)
+  );
+
+  return [...migrated, ...missingCoverage];
+}

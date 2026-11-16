@@ -1,5 +1,7 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { NewsItem, RssFeed } from '../types';
+import { normalizeFetchTarget } from '../utils/fetchTarget';
+import { aiAuthHeaders } from '../utils/aiAuth';
 
 export const isNativePlatform = (): boolean => {
   return Capacitor.isNativePlatform();
@@ -95,7 +97,10 @@ function extractImageFromXmlItem(itemXml: Element, defaultBaseUrl?: string): str
 }
 
 // Client-side RSS Parser for native Android direct fetching
-async function parseRssClientSide(url: string): Promise<NewsItem[]> {
+async function parseRssClientSide(input: string): Promise<NewsItem[]> {
+  // The device fetches this itself, so only public http(s) targets are allowed (report F22).
+  const url = normalizeFetchTarget(input);
+  if (!url) throw new Error('Feed URL refused: only public http(s) addresses can be fetched');
   let text = '';
 
   // 1. Tenta CapacitorHttp nativo primeiro no Android para bypass completo de CORS
@@ -218,7 +223,12 @@ export async function fetchRssFeeds(urls: string[]): Promise<{ success: boolean;
 
   // On Desktop / Web, use local Express server
   const apiBase = getApiBaseUrl();
-  const res = await fetch(`${apiBase}/api/rss?urls=${encodeURIComponent(urls.join(','))}`);
+  // POST keeps subscription URLs (which can contain tokens) out of request logs (report F49).
+  const res = await fetch(`${apiBase}/api/rss`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ urls: urls.join(',') }),
+  });
   return await res.json();
 }
 
@@ -279,7 +289,7 @@ export async function summarizeBlockWithAi(
     const apiBase = getApiBaseUrl();
     const res = await fetch(`${apiBase}/api/gemini/summarize`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await aiAuthHeaders()) },
       body: JSON.stringify({ items, topic, isMultiSourceStory }),
     });
     return await res.json();
@@ -316,7 +326,7 @@ export async function curateBlockWithAi(userPrompt: string): Promise<{ success: 
     const apiBase = getApiBaseUrl();
     const res = await fetch(`${apiBase}/api/gemini/curate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await aiAuthHeaders()) },
       body: JSON.stringify({ userPrompt }),
     });
     return await res.json();
@@ -338,7 +348,7 @@ export async function translateWithAi(title: string, content: string): Promise<{
     const apiBase = getApiBaseUrl();
     const res = await fetch(`${apiBase}/api/gemini/translate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await aiAuthHeaders()) },
       body: JSON.stringify({ title, content }),
     });
     return await res.json();

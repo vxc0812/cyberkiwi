@@ -14,6 +14,7 @@ import {
 import { RssFeed } from '../types';
 import { validateRssFeed } from '../services/apiAdapter';
 import { Language, getTranslation } from '../i18n/translations';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 interface ManageFeedsModalProps {
   isOpen: boolean;
@@ -50,6 +51,7 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
   const [customCategory, setCustomCategory] = useState<RssFeed['category']>('custom');
   const [isValidating, setIsValidating] = useState<boolean>(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const modalRef = useModalFocus<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -88,7 +90,7 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className={`w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[85vh] ${
+      <div ref={modalRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="manage-feeds-modal-title" className={`w-full max-w-2xl rounded-hero border shadow-2xl overflow-hidden flex flex-col max-h-[85vh] ${
         theme === 'dark' ? 'bg-neutral-900 border-neutral-700 text-neutral-100' : 'bg-white border-neutral-300 text-neutral-900'
       }`}>
         
@@ -98,11 +100,12 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
         }`}>
           <div className="flex items-center gap-2">
             <ListPlus className="w-5 h-5 text-orange-500" />
-            <h3 className="font-black text-sm uppercase tracking-wider">{t.manageFeeds.title}</h3>
+            <h3 id="manage-feeds-modal-title" className="font-display font-bold text-heading">{t.manageFeeds.title}</h3>
           </div>
           <button
             onClick={onClose}
-            className={`p-1.5 rounded-xl border transition-colors cursor-pointer ${
+            aria-label={t.manageFeeds.title}
+            className={`p-1.5 rounded-control border transition-colors cursor-pointer ${
               theme === 'dark' ? 'hover:bg-neutral-800 border-neutral-700 text-neutral-300' : 'hover:bg-neutral-200 border-neutral-300 text-neutral-700'
             }`}
           >
@@ -114,10 +117,10 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
         <div className="p-6 overflow-y-auto space-y-6">
           
           {/* Add Custom Feed Form */}
-          <div className={`p-5 rounded-2xl border ${
+          <div className={`p-5 rounded-card border ${
             theme === 'dark' ? 'bg-neutral-950/60 border-neutral-800' : 'bg-neutral-50 border-neutral-200'
           }`}>
-            <h4 className="font-black text-xs uppercase tracking-widest text-orange-500 mb-3 flex items-center gap-1.5">
+            <h4 className="font-black text-sm text-orange-500 mb-3 flex items-center gap-1.5">
               <Plus className="w-4 h-4" />
               {t.manageFeeds.addFeed}
             </h4>
@@ -126,19 +129,21 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
                 <input
                   type="url"
                   required
+                  aria-label={t.manageFeeds.url}
                   value={customUrl}
                   onChange={(e) => setCustomUrl(e.target.value)}
                   placeholder={t.manageFeeds.urlPlaceholder}
-                  className={`sm:col-span-7 px-3.5 py-2.5 text-xs font-mono rounded-xl border outline-none ${
+                  className={`sm:col-span-7 px-3.5 py-2.5 text-sm rounded-control border ${
                     theme === 'dark' ? 'bg-neutral-900 border-neutral-800 focus:border-orange-500' : 'bg-white border-neutral-300'
                   }`}
                 />
                 <input
                   type="text"
+                  aria-label={t.manageFeeds.feedName}
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
                   placeholder={t.manageFeeds.feedNamePlaceholder}
-                  className={`sm:col-span-5 px-3.5 py-2.5 text-xs font-bold rounded-xl border outline-none ${
+                  className={`sm:col-span-5 px-3.5 py-2.5 text-sm font-bold rounded-control border ${
                     theme === 'dark' ? 'bg-neutral-900 border-neutral-800 focus:border-orange-500' : 'bg-white border-neutral-300'
                   }`}
                 />
@@ -146,9 +151,10 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
 
               <div className="flex items-center justify-between gap-3 pt-1">
                 <select
+                  aria-label={t.manageFeeds.category}
                   value={customCategory}
                   onChange={(e) => setCustomCategory(e.target.value as any)}
-                  className={`px-3 py-2 text-xs font-bold rounded-xl border outline-none ${
+                  className={`px-3 py-2 text-sm font-bold rounded-control border ${
                     theme === 'dark' ? 'bg-neutral-900 border-neutral-800' : 'bg-white border-neutral-300'
                   }`}
                 >
@@ -165,7 +171,7 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
                 <button
                   type="submit"
                   disabled={isValidating || !customUrl}
-                  className="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-500 hover:bg-orange-400 text-black transition-all flex items-center gap-1.5 shadow-md cursor-pointer"
+                  className="px-4 py-2 rounded-control text-sm font-black bg-orange-500 hover:bg-orange-400 text-black transition-all flex items-center gap-1.5 shadow-md cursor-pointer"
                 >
                   {isValidating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
                   <span>{isValidating ? t.manageFeeds.validating : t.manageFeeds.validateAndAdd}</span>
@@ -173,7 +179,7 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
               </div>
 
               {validationError && (
-                <p className="text-xs text-red-400 font-bold flex items-center gap-1.5 pt-1">
+                <p className="text-sm text-red-400 font-bold flex items-center gap-1.5 pt-1">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   {validationError}
                 </p>
@@ -183,7 +189,7 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
 
           {/* Active / Inactive Feed Catalog */}
           <div>
-            <h4 className={`font-black text-xs uppercase tracking-widest mb-3 ${
+            <h4 className={`font-black text-sm mb-3 ${
               theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'
             }`}>
               {t.manageFeeds.activeFeeds} ({feeds.length})
@@ -199,22 +205,22 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="text-base shrink-0">{feed.icon || '📰'}</span>
                     <div className="min-w-0">
-                      <h5 className="font-extrabold text-xs uppercase tracking-wider truncate flex items-center gap-2">
+                      <h5 className="font-extrabold text-sm truncate flex items-center gap-2">
                         {feed.title}
-                        <span className={`text-[9px] px-2 py-0.5 rounded font-mono font-bold uppercase ${
+                        <span className={`text-sm px-2 py-0.5 rounded font-bold ${
                           theme === 'dark' ? 'bg-neutral-800 text-neutral-400' : 'bg-neutral-200 text-neutral-600'
                         }`}>
                           {feed.category}
                         </span>
                       </h5>
-                      <p className="text-[10px] font-mono text-neutral-500 truncate">{feed.url}</p>
+                      <p className="text-sm font-mono text-neutral-500 truncate">{feed.url}</p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => onToggleFeed(feed.id)}
-                      className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                      className={`px-3 py-1 rounded-control text-sm font-black border transition-all cursor-pointer ${
                         feed.active
                           ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
                           : theme === 'dark'
@@ -228,7 +234,7 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
                     {feed.id.startsWith('custom_') && (
                       <button
                         onClick={() => onRemoveFeed(feed.id)}
-                        className="p-1.5 text-red-400 hover:bg-red-500/10 rounded-xl transition-colors cursor-pointer"
+                        className="p-1.5 text-red-400 hover:bg-red-500/10 rounded-control transition-colors cursor-pointer"
                         title={t.manageFeeds.deleteFeed}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -245,13 +251,13 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
             theme === 'dark' ? 'border-neutral-800' : 'border-neutral-200'
           }`}>
             <div className="flex items-center justify-between">
-              <span className={`text-[11px] font-black uppercase tracking-wider ${
+              <span className={`text-sm font-black ${
                 theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'
               }`}>
                 {language === 'pt' ? 'Importação & Exportação' : 'Import & Export'}
               </span>
-              <span className="text-[10px] font-mono text-neutral-500">
-                OPML 2.0 · JSON
+              <span className="text-sm text-neutral-500">
+                OPML 2.0 or JSON
               </span>
             </div>
 
@@ -261,7 +267,7 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
                 type="button"
                 onClick={onExportOpml}
                 title="OPML 2.0 (Feedly, Inoreader, NetNewsWire, etc.)"
-                className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-control text-sm font-black border transition-all cursor-pointer ${
                   theme === 'dark'
                     ? 'border-neutral-700 bg-neutral-900/60 hover:bg-neutral-800 text-neutral-200'
                     : 'border-neutral-300 bg-neutral-50 hover:bg-neutral-200 text-neutral-800'
@@ -271,7 +277,7 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
                 <span>{t.manageFeeds.exportOpml}</span>
               </button>
 
-              <label className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${
+              <label className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-control text-sm font-black border transition-all cursor-pointer ${
                 theme === 'dark'
                   ? 'border-neutral-700 bg-neutral-900/60 hover:bg-neutral-800 text-neutral-200'
                   : 'border-neutral-300 bg-neutral-50 hover:bg-neutral-200 text-neutral-800'
@@ -291,7 +297,7 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
                 type="button"
                 onClick={onExportConfig}
                 title="Full JSON Backup (blocks, feeds & settings)"
-                className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-control text-sm font-black border transition-all cursor-pointer ${
                   theme === 'dark'
                     ? 'border-neutral-800/80 bg-neutral-950/40 hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200'
                     : 'border-neutral-200 bg-white hover:bg-neutral-100 text-neutral-500 hover:text-neutral-800'
@@ -301,7 +307,7 @@ export const ManageFeedsModal: React.FC<ManageFeedsModalProps> = ({
                 <span>{t.manageFeeds.exportConfig}</span>
               </button>
 
-              <label className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${
+              <label className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-control text-sm font-black border transition-all cursor-pointer ${
                 theme === 'dark'
                   ? 'border-neutral-800/80 bg-neutral-950/40 hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200'
                   : 'border-neutral-200 bg-white hover:bg-neutral-100 text-neutral-500 hover:text-neutral-800'
