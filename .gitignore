@@ -20,3 +20,10 @@ generated/
 *.keystore
 *.jks
 *.p12
+
+# Local agent tooling and vendored skill packs (not product code)
+.agents/
+.claude/
+.windsurf/
+.impeccable/
+skills-lock.json
