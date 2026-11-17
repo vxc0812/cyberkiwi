@@ -5,8 +5,6 @@ import {
   UNTRUSTED_NOTICE,
   boundedText,
   configuredAiToken,
-  consumeAiQuota,
-  requireAiAccess,
   tokensMatch,
   untrusted,
 } from '../server/aiGuard';
@@ -34,13 +32,9 @@ function fakeRes() {
   return res;
 }
 
-function fakeReq(authorization?: string) {
-  return { get: (name: string) => (name.toLowerCase() === 'authorization' ? authorization : undefined) } as any;
-}
 
 async function main(): Promise<void> {
   const savedToken = process.env.AI_ACCESS_TOKEN;
-  const savedLimit = process.env.AI_DAILY_LIMIT;
 
   await check('access: a token shorter than the minimum is treated as not configured', () => {
     process.env.AI_ACCESS_TOKEN = 'short';
@@ -55,45 +49,6 @@ async function main(): Promise<void> {
     assert.equal(tokensMatch(GOOD_TOKEN, GOOD_TOKEN), true);
     assert.equal(tokensMatch('b'.repeat(MIN_AI_TOKEN_LENGTH), GOOD_TOKEN), false);
     assert.equal(tokensMatch(GOOD_TOKEN.slice(1), GOOD_TOKEN), false);
-  });
-
-  await check('access: AI routes refuse everything when no token is configured (503)', () => {
-    delete process.env.AI_ACCESS_TOKEN;
-    const res = fakeRes();
-    let called = false;
-    requireAiAccess(fakeReq(`Bearer ${GOOD_TOKEN}`), res, () => { called = true; });
-    assert.equal(called, false);
-    assert.equal(res.statusCode, 503);
-  });
-
-  await check('access: a missing or wrong token gets 401 with a Bearer challenge', () => {
-    process.env.AI_ACCESS_TOKEN = GOOD_TOKEN;
-    for (const header of [undefined, 'Bearer', 'Basic abc', `Bearer ${'c'.repeat(MIN_AI_TOKEN_LENGTH)}`]) {
-      const res = fakeRes();
-      let called = false;
-      requireAiAccess(fakeReq(header), res, () => { called = true; });
-      assert.equal(called, false, String(header));
-      assert.equal(res.statusCode, 401, String(header));
-      assert.equal(res.headers['WWW-Authenticate'], 'Bearer');
-    }
-  });
-
-  await check('access: the correct bearer token passes to the handler', () => {
-    process.env.AI_ACCESS_TOKEN = GOOD_TOKEN;
-    const res = fakeRes();
-    let called = false;
-    requireAiAccess(fakeReq(`Bearer ${GOOD_TOKEN}`), res, () => { called = true; });
-    assert.equal(called, true);
-    assert.equal(res.statusCode, 200);
-  });
-
-  await check('quota: the daily limit stops calls and resets on the next UTC day', () => {
-    const day1 = new Date('2026-11-16T10:00:00Z');
-    assert.equal(consumeAiQuota(day1, 3), true);
-    assert.equal(consumeAiQuota(day1, 3), true);
-    assert.equal(consumeAiQuota(day1, 3), true);
-    assert.equal(consumeAiQuota(day1, 3), false);
-    assert.equal(consumeAiQuota(new Date('2026-11-17T00:00:01Z'), 3), true);
   });
 
   await check('bounds: text is trimmed and capped, and non-strings are rejected', () => {
@@ -166,7 +121,6 @@ async function main(): Promise<void> {
   });
 
   if (savedToken === undefined) delete process.env.AI_ACCESS_TOKEN; else process.env.AI_ACCESS_TOKEN = savedToken;
-  if (savedLimit === undefined) delete process.env.AI_DAILY_LIMIT; else process.env.AI_DAILY_LIMIT = savedLimit;
 
   if (failures > 0) {
     console.log(`\n${failures} AI guard check(s) failed.`);

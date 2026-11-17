@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Plus, LayoutGrid, Columns, List, MessageSquareText, Layers } from 'lucide-react';
-import { DynamicBlock, BlockLayout, RssFeed } from '../types';
+import { DynamicBlock, BlockLayout, RssFeed, EnrichmentFilters } from '../types';
+import { ENRICHMENT_PRESETS } from '../services/enrichmentPresets';
 import { Language, getTranslation } from '../i18n/translations';
 import { useModalFocus } from '../hooks/useModalFocus';
 
@@ -32,7 +33,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
   const [autoRefreshSec, setAutoRefreshSec] = useState<number>(initialBlock?.autoRefreshSec || 120);
   const modalRef = useModalFocus<HTMLDivElement>(isOpen, onClose);
 
-  const presets = language === 'pt' ? [
+  const basePresets = language === 'pt' ? [
     {
       title: '⚡ Notícias do Brasil & Mundo',
       categoryFilter: 'brazil',
@@ -94,7 +95,26 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
     },
   ];
 
+  type PresetLike = {
+    title: string;
+    categoryFilter: string;
+    filterKeyword?: string;
+    layout: BlockLayout;
+    itemCount: number;
+    enrichment?: EnrichmentFilters;
+  };
+  // Built-in presets first, then the enrichment presets (KEV, EPSS, ATT&CK, vendor).
+  const presets: PresetLike[] = [...basePresets, ...ENRICHMENT_PRESETS].map((p) => ({
+    title: p.title,
+    categoryFilter: p.categoryFilter,
+    filterKeyword: p.filterKeyword,
+    layout: p.layout as BlockLayout,
+    itemCount: p.itemCount,
+    enrichment: (p as { enrichment?: EnrichmentFilters }).enrichment,
+  }));
+
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [enrichment, setEnrichment] = useState<EnrichmentFilters | undefined>(initialBlock?.enrichment);
 
   useEffect(() => {
     if (isOpen) {
@@ -104,6 +124,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
       setLayout(initialBlock?.layout || 'grid');
       setItemCount(initialBlock?.itemCount || 6);
       setAutoRefreshSec(initialBlock?.autoRefreshSec || 120);
+      setEnrichment(initialBlock?.enrichment);
       setValidationError(null);
     }
   }, [initialBlock, isOpen]);
@@ -126,6 +147,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
       itemCount,
       autoRefreshSec,
       isPinned: initialBlock?.isPinned || false,
+      enrichment,
       accentColor: initialBlock?.accentColor || 'from-amber-500 to-red-500',
     };
 
@@ -133,12 +155,13 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
     onClose();
   };
 
-  const applyPreset = (preset: typeof presets[0]) => {
+  const applyPreset = (preset: PresetLike) => {
     setTitle(preset.title);
     setCategoryFilter(preset.categoryFilter);
     setFilterKeyword(preset.filterKeyword || '');
     setLayout(preset.layout);
     setItemCount(preset.itemCount);
+    setEnrichment(preset.enrichment);
   };
 
   return (

@@ -30,6 +30,20 @@ export interface SourceRef {
   category: string;
 }
 
+/** A CVE linked to an article, with where its severity came from. */
+export interface CveRef {
+  id: string;
+  cvssScore: number | null;
+  severity: string | null;
+  /** nvd: canonical NVD data. article: parsed from article text (provisional). unknown: no severity recorded. */
+  severitySource: 'nvd' | 'article' | 'unknown';
+  /** True when severity is provisional. Article-parsed severity is never presented as authoritative CVSS. */
+  severityProvisional: boolean;
+  severityUpdatedAt: string | null;
+  knownExploited: boolean;
+  epss: number | null;
+}
+
 export interface ArticleRef {
   id: string;
   title: string;
@@ -40,6 +54,8 @@ export interface ArticleRef {
   publishedAt: string | null;
   firstSeenAt: string;
   source: SourceRef;
+  /** CVEs linked to this article. Present on article lists. */
+  cves?: CveRef[];
 }
 
 export interface StoryItem {

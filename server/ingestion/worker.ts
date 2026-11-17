@@ -25,6 +25,9 @@ import { fetchFeedDocument, parseFeedDocument, type FeedFetchResult } from './fe
 import { linkUnassignedArticles } from '../repositories/stories';
 import { NVD_MAX_ITEMS } from './adapters/nvd';
 import { adapterFor } from './catalogPolicy';
+import { enqueueChangedArticles } from '../enrichment/queue';
+import { ARTICLE_PROVIDERS } from '../enrichment/providers';
+import { queueBreakingPushes } from '../push/jobs';
 import {
   finishRun,
   listActiveFeeds,
@@ -40,6 +43,34 @@ export interface WorkerDeps {
   fetchFeed?: (url: string, conditional: { etag?: string | null; lastModified?: string | null; since?: Date | null; now?: Date }) => Promise<FeedFetchResult>;
   parseFeed?: (body: string, url: string) => Promise<{ title: string | null; items: RawFeedItem[] }>;
   now?: () => Date;
+  /** Queues enrichment for changed articles. Defaults to writing jobs to the database. Failures never fail the run. */
+  enqueueEnrichment?: (feedId: string, externalIds: string[]) => Promise<number>;
+  /** Queues breaking-news pushes (database writes only). Failures never fail the run. */
+  queuePush?: (feedId: string, externalIds: string[]) => Promise<number>;
+}
+
+async function queuePushes(deps: WorkerDeps, feedId: string, externalIds: string[], now: Date): Promise<void> {
+  if (externalIds.length === 0) return;
+  try {
+    if (deps.queuePush) await deps.queuePush(feedId, externalIds);
+    else await queueBreakingPushes(deps.db, { feedId, externalIds, now });
+  } catch (err) {
+    console.warn(`[ingest] push not queued for feed ${feedId}:`, (err as Error).message);
+  }
+}
+
+/**
+ * Queues enrichment jobs for articles that changed in this run. Enrichment runs later, in its own worker,
+ * so a queueing failure is logged here and the feed run finishes as normal.
+ */
+async function queueEnrichment(deps: WorkerDeps, feedId: string, externalIds: string[], now: Date): Promise<void> {
+  if (externalIds.length === 0) return;
+  try {
+    if (deps.enqueueEnrichment) await deps.enqueueEnrichment(feedId, externalIds);
+    else await enqueueChangedArticles(deps.db, feedId, externalIds, ARTICLE_PROVIDERS, now);
+  } catch (err) {
+    console.warn(`[ingest] enrichment not queued for feed ${feedId}:`, (err as Error).message);
+  }
 }
 
 export interface IngestResult {
@@ -148,10 +179,14 @@ export async function ingestFeed(
       const write = await upsertArticles(deps.db, feed.id, batch.articles, now()).catch((err) => {
         throw Object.assign(new Error(classifyError(err).message), { errorCode: 'STORE_ERROR' });
       });
+      // Enrichment jobs are queued before stories are linked. The enrichment worker runs them later.
+      await queueEnrichment(deps, feed.id, write.changedExternalIds, now());
       // Group newly stored articles into stories. Unlinked articles are retried on the next run.
       await linkUnassignedArticles(deps.db).catch((err) => {
         throw Object.assign(new Error(classifyError(err).message), { errorCode: 'STORE_ERROR' });
       });
+      // Breaking pushes need the story link, so they are queued after linking.
+      await queuePushes(deps, feed.id, write.changedExternalIds, now());
       itemsNew = write.inserted;
       itemsUpdated = write.updated;
       runStatus = runStatusFor({ fetchOk: true, itemsSeen, itemsRejected: batch.rejected.length });

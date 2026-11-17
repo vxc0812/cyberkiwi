@@ -15,6 +15,7 @@ import {
   PAGE_LIMITS,
   type ApiErrorCode,
   type ArticleRef,
+  type CveRef,
   type ArticlesPage,
   type FeedHealthItem,
   type FeedHealthPage,
@@ -52,7 +53,11 @@ const ERROR_MESSAGE: Record<ApiErrorCode, string> = {
   invalid_id: 'id must be a UUID',
   invalid_feed_id: 'feedId must be a UUID',
   invalid_status: 'status is not a known ingestion status',
-  invalid_filter: 'category must be a lowercase slug; keyword must be at most 100 characters and 10 terms',
+  invalid_filter:
+    'category must be a lowercase slug; keyword must be at most 100 characters and 10 terms; ' +
+    'minEpss must be a decimal from 0 to 1; kev must be true; cve must look like CVE-2024-1234; ' +
+    'technique must look like T1190 or T1059.001; severity must be critical, high, medium, low or none; ' +
+    'vendor must be a lower-case slug such as microsoft',
   not_found: 'resource not found',
   unauthorized: 'missing or invalid credentials',
   store_unavailable: 'content store is temporarily unavailable',
@@ -140,8 +145,24 @@ type ArticleWithFeed = {
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 
-export function articleView(a: ArticleWithFeed): ArticleRef {
+function cveView(link: { cve: { id: string; cvssScore: number | null; cvssSeverity: string | null; severitySource: string; severityUpdatedAt: Date | null; knownExploited: boolean; epss: number | null } }): CveRef {
+  const source = link.cve.severitySource === 'NVD' ? 'nvd' : link.cve.severitySource === 'ARTICLE' ? 'article' : 'unknown';
   return {
+    id: link.cve.id,
+    cvssScore: link.cve.cvssScore,
+    severity: link.cve.cvssSeverity,
+    severitySource: source,
+    severityProvisional: source === 'article',
+    severityUpdatedAt: iso(link.cve.severityUpdatedAt),
+    knownExploited: link.cve.knownExploited,
+    epss: link.cve.epss,
+  };
+}
+
+export function articleView(a: ArticleWithFeed): ArticleRef {
+  const cves = (a as { cves?: Parameters<typeof cveView>[0][] }).cves;
+  return {
+    ...(cves ? { cves: cves.map(cveView) } : {}),
     id: a.id,
     title: a.title,
     url: a.url,
@@ -173,11 +194,38 @@ export interface ArticleFilters {
   feedId?: string;
   /** Lowercase-insensitive substring terms, combined with OR. Literal text, never a regex. */
   keywords: string[];
+  /** Enrichment: an article matches when one of its CVEs has an EPSS score at or above this value. */
+  minEpss?: number;
+  /** Enrichment: an article matches when one of its CVEs is in the CISA KEV catalog. */
+  kev?: boolean;
+  /** Enrichment: an article matches when it mentions this CVE. */
+  cve?: string;
+  /** Enrichment: an article matches when it is tagged with this ATT&CK technique. */
+  technique?: string;
+  /** Enrichment: an article matches when one of its CVEs has this CVSS severity (upper case). */
+  severity?: string;
+  /** Enrichment: an article matches when it mentions this vendor (lower-case slug). */
+  vendor?: string;
 }
 
 const CATEGORY_PATTERN = /^[a-z0-9-]{1,40}$/;
 const MAX_KEYWORD_CHARS = 100;
 const MAX_KEYWORD_TERMS = 10;
+const CVE_PARAM = /^CVE-\d{4}-\d{4,7}$/;
+const TECHNIQUE_PARAM = /^T\d{4}(?:\.\d{3})?$/;
+const UNIT_INTERVAL_PARAM = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+const SEVERITIES = new Set(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'NONE']);
+const VENDOR_PARAM = /^[a-z0-9-]{1,60}$/;
+
+/**
+ * The one range check for 0-to-1 values such as minEpss. Returns null for anything that is not a plain
+ * decimal in [0, 1]: NaN, negatives, values above 1, and malformed text such as "0x1" or "1e0".
+ */
+export function parseUnitInterval(raw: unknown): number | null {
+  if (typeof raw !== 'string' || !UNIT_INTERVAL_PARAM.test(raw)) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+}
 const MAX_TERM_CHARS = 50;
 
 /**
@@ -209,6 +257,42 @@ export function parseFilters(q: Record<string, unknown>):
     filters.keywords = terms;
   }
 
+  // Enrichment filters. Use ?minEpss=0.5 (not ?epss>0.5). Each value is validated before it reaches the database.
+  if (q.minEpss !== undefined) {
+    // A missing parameter means no EPSS filter. A present but invalid one is an error.
+    const value = parseUnitInterval(q.minEpss);
+    if (value === null) return { ok: false };
+    filters.minEpss = value;
+  }
+
+  if (q.severity !== undefined) {
+    const value = typeof q.severity === 'string' ? q.severity.toUpperCase() : '';
+    if (!SEVERITIES.has(value)) return { ok: false };
+    filters.severity = value;
+  }
+
+  if (q.vendor !== undefined) {
+    const value = typeof q.vendor === 'string' ? q.vendor.toLowerCase() : '';
+    if (!VENDOR_PARAM.test(value)) return { ok: false };
+    filters.vendor = value;
+  }
+
+  if (q.kev !== undefined) {
+    // Only kev=true is defined. Stories are never filtered by "not known exploited".
+    if (q.kev !== 'true') return { ok: false };
+    filters.kev = true;
+  }
+
+  if (q.cve !== undefined) {
+    if (typeof q.cve !== 'string' || !CVE_PARAM.test(q.cve.toUpperCase())) return { ok: false };
+    filters.cve = q.cve.toUpperCase();
+  }
+
+  if (q.technique !== undefined) {
+    if (typeof q.technique !== 'string' || !TECHNIQUE_PARAM.test(q.technique.toUpperCase())) return { ok: false };
+    filters.technique = q.technique.toUpperCase();
+  }
+
   return { ok: true, filters };
 }
 
@@ -228,6 +312,20 @@ export function articleWhere(f: ArticleFilters): Record<string, unknown> {
       ]),
     });
   }
+
+  // CVE conditions are evaluated on the same link, so "kev=true&minEpss=0.5" means one CVE that is both.
+  const cveCondition: Record<string, unknown> = {};
+  if (f.cve) cveCondition.cveId = f.cve;
+  const cveRow: Record<string, unknown> = {};
+  if (f.kev) cveRow.knownExploited = true;
+  if (f.minEpss !== undefined) cveRow.epss = { gte: f.minEpss };
+  if (f.severity) cveRow.cvssSeverity = f.severity;
+  if (Object.keys(cveRow).length > 0) cveCondition.cve = cveRow;
+  if (Object.keys(cveCondition).length > 0) and.push({ cves: { some: cveCondition } });
+
+  if (f.technique) and.push({ techniques: { some: { techniqueId: f.technique } } });
+  if (f.vendor) and.push({ entities: { some: { entity: { type: 'VENDOR', slug: f.vendor } } } });
+
   return and.length > 0 ? { AND: and } : {};
 }
 
@@ -243,6 +341,13 @@ const articleSelect = {
   title: true,
   url: true,
   excerpt: true,
+  cves: {
+    select: {
+      cve: {
+        select: { id: true, cvssScore: true, cvssSeverity: true, severitySource: true, severityUpdatedAt: true, knownExploited: true, epss: true },
+      },
+    },
+  },
   author: true,
   imageUrl: true,
   publishedAt: true,

@@ -13,7 +13,8 @@ import { CYBERSEC_DEFAULT_FEEDS } from './data/cybersecFeeds';
 import { CYBERSEC_DEFAULT_BLOCKS, migrateCybersecBlocks } from './data/cybersecBlocks';
 import { DynamicBlock, NewsItem, NewsStory, RssFeed, AppSettings, BlockLayout, ToastItem } from './types';
 import { CyberkiwiApiError, createCyberkiwiApiClient, configuredApiBaseUrl, describeApiError, storyQueryForBlock, type CyberkiwiApiClient } from './services/cyberkiwiApi';
-import { storyToNewsStory, groupItemsByStory, mergeArticles } from './services/storyMapper';
+import { storyToNewsStory, groupItemsByStory, mergeArticles, articleToNewsItem } from './services/storyMapper';
+import { subscribeStoryLinks } from './services/deepLinkRuntime';
 import type { FeedHealthItem } from '../server/api/types';
 import { emptyStateFor } from './services/emptyState';
 
@@ -259,6 +260,29 @@ export default function App() {
 
   // --- Modal States ---
   const [selectedArticle, setSelectedArticle] = useState<NewsItem | null>(null);
+
+  // Story deep links (notification taps and story URLs) open the story in the reader. Stories are public.
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void subscribeStoryLinks(async (storyId) => {
+      if (!apiClient) return;
+      try {
+        const detail = await apiClient.getStory(storyId);
+        const first = detail.story.articles[0];
+        if (active && first) setSelectedArticle(articleToNewsItem(first));
+      } catch {
+        // An unknown or unreachable story is ignored. The link never shows an error to the user.
+      }
+    }).then((off) => {
+      unsubscribe = off;
+      if (!active) off();
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [apiClient]);
   const [isCreateBlockOpen, setIsCreateBlockOpen] = useState<boolean>(false);
   const [editingBlock, setEditingBlock] = useState<DynamicBlock | null>(null);
   const [isManageFeedsOpen, setIsManageFeedsOpen] = useState<boolean>(false);

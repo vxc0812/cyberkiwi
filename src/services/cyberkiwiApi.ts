@@ -64,6 +64,8 @@ export interface ListStoriesOptions {
   feedId?: string | null;
   /** Keyword terms separated by "|" (OR), matched as plain text on the server. */
   keyword?: string | null;
+  /** Enrichment filters, sent as query parameters (minEpss=0.5, kev=true, severity=critical, ...). */
+  enrichment?: import('../types').EnrichmentFilters;
 }
 
 export interface CyberkiwiApiClient {
@@ -124,6 +126,7 @@ export function createCyberkiwiApiClient(options: ApiClientOptions): CyberkiwiAp
       if (opts.category) params.set('category', opts.category);
       if (opts.feedId) params.set('feedId', opts.feedId);
       if (opts.keyword) params.set('keyword', opts.keyword);
+      for (const [key, value] of enrichmentParams(opts.enrichment)) params.set(key, value);
       const qs = params.toString();
       return request<StoriesPage>(`/api/v1/stories${qs ? `?${qs}` : ''}`, (b) => b?.success === true && Array.isArray(b.items) && 'nextCursor' in b && typeof b.hasMore === 'boolean');
     },
@@ -167,14 +170,31 @@ export function describeApiError(code: string): string {
 }
 
 /** Server query for one dashboard block. 'all' and empty values mean no filter. */
+/**
+ * The query parameters for enrichment filters. Only set fields are sent. Values are sent as the API
+ * names them (for example minEpss=0.5), and never as expressions such as epss>0.5.
+ */
+export function enrichmentParams(filters: import('../types').EnrichmentFilters | undefined): [string, string][] {
+  if (!filters) return [];
+  const out: [string, string][] = [];
+  if (filters.minEpss !== undefined) out.push(['minEpss', String(filters.minEpss)]);
+  if (filters.kev) out.push(['kev', 'true']);
+  if (filters.severity) out.push(['severity', filters.severity]);
+  if (filters.vendor) out.push(['vendor', filters.vendor]);
+  if (filters.technique) out.push(['technique', filters.technique]);
+  if (filters.cve) out.push(['cve', filters.cve]);
+  return out;
+}
+
 export function storyQueryForBlock(block: {
   categoryFilter?: string;
   filterKeyword?: string;
   itemCount?: number;
+  enrichment?: import('../types').EnrichmentFilters;
 }): ListStoriesOptions {
   const category = block.categoryFilter && block.categoryFilter !== 'all' ? block.categoryFilter : null;
   const keyword = block.filterKeyword && block.filterKeyword.trim() ? block.filterKeyword.trim() : null;
   const wanted = Number.isFinite(block.itemCount) ? Math.floor(block.itemCount as number) : 10;
   const limit = Math.min(50, Math.max(1, wanted));
-  return { category, keyword, limit };
+  return block.enrichment ? { category, keyword, limit, enrichment: block.enrichment } : { category, keyword, limit };
 }

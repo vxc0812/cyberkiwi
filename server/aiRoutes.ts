@@ -133,11 +133,37 @@ export async function handleTranslate(body: any, generate: GenerateFn): Promise<
   return { status: 200, json: { success: true, translation: response.text ?? '' } };
 }
 
-/** Adapts the handlers to Express. Errors are logged server-side and a generic message is returned. */
-export function asRoute(handler: (body: any, generate: GenerateFn) => Promise<{ status: number; json: unknown }>, getGenerate: () => GenerateFn, label: string) {
+/**
+ * Checks a Gemini key with one minimal generateContent call. The result is generic: the upstream
+ * message is never returned, because it can echo parts of the request.
+ */
+export async function handleValidateKey(generate: GenerateFn): Promise<{ status: number; json: unknown }> {
+  try {
+    await generate({ model: MODEL, contents: 'Reply with OK.', config: { maxOutputTokens: 4 } });
+    return { status: 200, json: { valid: true, model: MODEL } };
+  } catch (err: any) {
+    const status = Number(err?.status ?? err?.code);
+    const text = String(err?.message ?? '');
+    if (status === 429) return { status: 200, json: { valid: false, error: 'rate_limited' } };
+    if (status === 400 || status === 401 || status === 403 || /api key|API_KEY|permission/i.test(text)) {
+      return { status: 200, json: { valid: false, error: 'invalid_key' } };
+    }
+    return { status: 200, json: { valid: false, error: 'unavailable' } };
+  }
+}
+
+/**
+ * Adapts the handlers to Express. The model client comes from the caller (BYOK key or platform key).
+ * Errors are logged server-side without the request, and a generic message is returned.
+ */
+export function asRoute(
+  handler: (body: any, generate: GenerateFn) => Promise<{ status: number; json: unknown }>,
+  getGenerate: (res: Response) => GenerateFn,
+  label: string
+) {
   return async (req: Request, res: Response) => {
     try {
-      const out = await handler(req.body, getGenerate());
+      const out = await handler(req.body, getGenerate(res));
       res.status(out.status).json(out.json);
     } catch (err: any) {
       console.error(`[Gemini ${label} Error]:`, err?.message);

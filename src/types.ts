@@ -75,8 +75,19 @@ export interface RssFeed {
 
 export type BlockLayout = 'hero' | 'grid' | 'compact' | 'list' | 'media-wall' | 'ticker';
 
+/** Enrichment filters for a block. Each maps to one query parameter of GET /api/v1/stories. */
+export interface EnrichmentFilters {
+  minEpss?: number;
+  kev?: boolean;
+  severity?: 'critical' | 'high' | 'medium' | 'low' | 'none';
+  vendor?: string;
+  technique?: string;
+  cve?: string;
+}
+
 export interface DynamicBlock {
   id: string;
+  enrichment?: EnrichmentFilters;
   title: string;
   categoryFilter?: string; // 'all' or specific feed category
   feedIds?: string[]; // specific feeds to pull from (if empty, pulls from all active category feeds)

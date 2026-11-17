@@ -2,24 +2,21 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { NewsItem, RssFeed } from '../types';
 import { normalizeFetchTarget } from '../utils/fetchTarget';
 import { aiAuthHeaders } from '../utils/aiAuth';
+import { apiFetch, getApiBaseUrl } from './apiClient';
+import { nativeAiMode } from './aiPolicy';
+import { getDefaultAiKeyStore } from './aiKeyStoreFactory';
+import { configuredApiBaseUrl } from './cyberkiwiApi';
+
+export { getApiBaseUrl };
 
 export const isNativePlatform = (): boolean => {
   return Capacitor.isNativePlatform();
 };
 
-export const getApiBaseUrl = (): string => {
-  if (typeof window !== 'undefined') {
-    if (
-      window.location.protocol === 'tauri:' ||
-      window.location.origin.includes('tauri.localhost') ||
-      Boolean((window as any).__TAURI_INTERNALS__) ||
-      Boolean((window as any).__TAURI__)
-    ) {
-      return 'http://127.0.0.1:3000';
-    }
-  }
-  return '';
-};
+/** The configured API address for native builds, or null when none is set. */
+function nativeApiBase(): string | null {
+  return configuredApiBaseUrl(((import.meta as any).env ?? {}) as Record<string, unknown>, true);
+}
 
 // Client-side image extractor from XML / HTML
 function extractImageFromXmlItem(itemXml: Element, defaultBaseUrl?: string): string | undefined {
@@ -275,8 +272,10 @@ export async function summarizeBlockWithAi(
   topic?: string,
   isMultiSourceStory?: boolean
 ): Promise<{ success: boolean; summary?: string; error?: string }> {
-  if (isNativePlatform()) {
-    // Client-side smart digest fallback for mobile when no API key is provided
+  const keyStore = await getDefaultAiKeyStore();
+  const hasUserKey = Boolean(await keyStore.get());
+  if (isNativePlatform() && nativeAiMode({ hasUserKey, apiBase: nativeApiBase() }) === 'fallback') {
+    // Local digest for native builds without the user's key or without an API address
     const digest = [
       `📌 **Síntese Editorial (${items.length} manchetes):**`,
       ...items.slice(0, 4).map((i) => `• **${i.sourceName}**: ${i.title}`),
@@ -286,10 +285,9 @@ export async function summarizeBlockWithAi(
   }
 
   try {
-    const apiBase = getApiBaseUrl();
-    const res = await fetch(`${apiBase}/api/gemini/summarize`, {
+    const res = await apiFetch('/api/gemini/summarize', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await aiAuthHeaders()) },
+      headers: await aiAuthHeaders(keyStore),
       body: JSON.stringify({ items, topic, isMultiSourceStory }),
     });
     return await res.json();
@@ -300,7 +298,9 @@ export async function summarizeBlockWithAi(
 
 // 4. AI Curate Block
 export async function curateBlockWithAi(userPrompt: string): Promise<{ success: boolean; blockConfig?: any; error?: string }> {
-  if (isNativePlatform()) {
+  const keyStore = await getDefaultAiKeyStore();
+  const hasUserKey = Boolean(await keyStore.get());
+  if (isNativePlatform() && nativeAiMode({ hasUserKey, apiBase: nativeApiBase() }) === 'fallback') {
     const lower = userPrompt.toLowerCase();
     let categoryFilter = 'all';
     if (/ia|inteligencia artificial|ai|machine learning|gpt|gemini|deep learning/i.test(lower)) categoryFilter = 'ai';
@@ -323,10 +323,9 @@ export async function curateBlockWithAi(userPrompt: string): Promise<{ success: 
   }
 
   try {
-    const apiBase = getApiBaseUrl();
-    const res = await fetch(`${apiBase}/api/gemini/curate`, {
+    const res = await apiFetch('/api/gemini/curate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await aiAuthHeaders()) },
+      headers: await aiAuthHeaders(keyStore),
       body: JSON.stringify({ userPrompt }),
     });
     return await res.json();
@@ -337,7 +336,9 @@ export async function curateBlockWithAi(userPrompt: string): Promise<{ success: 
 
 // 5. AI Translate Text
 export async function translateWithAi(title: string, content: string): Promise<{ success: boolean; translation?: string; error?: string }> {
-  if (isNativePlatform()) {
+  const keyStore = await getDefaultAiKeyStore();
+  const hasUserKey = Boolean(await keyStore.get());
+  if (isNativePlatform() && nativeAiMode({ hasUserKey, apiBase: nativeApiBase() }) === 'fallback') {
     return {
       success: false,
       error: 'Insira sua chave gratuita da Google Gemini em Configurações para traduzir no Android.',
@@ -345,10 +346,9 @@ export async function translateWithAi(title: string, content: string): Promise<{
   }
 
   try {
-    const apiBase = getApiBaseUrl();
-    const res = await fetch(`${apiBase}/api/gemini/translate`, {
+    const res = await apiFetch('/api/gemini/translate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await aiAuthHeaders()) },
+      headers: await aiAuthHeaders(keyStore),
       body: JSON.stringify({ title, content }),
     });
     return await res.json();

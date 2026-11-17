@@ -44,6 +44,8 @@ export interface ArticleWriteResult {
   inserted: number;
   updated: number;
   unchanged: number;
+  /** External ids of articles that were inserted or rewritten in this call. */
+  changedExternalIds: string[];
 }
 
 export async function upsertSource(db: PrismaClient, input: SourceInput): Promise<string> {
@@ -186,7 +188,7 @@ export async function upsertArticles(
   articles: NormalizedArticle[],
   now: Date
 ): Promise<ArticleWriteResult> {
-  if (articles.length === 0) return { inserted: 0, updated: 0, unchanged: 0 };
+  if (articles.length === 0) return { inserted: 0, updated: 0, unchanged: 0, changedExternalIds: [] };
 
   const externalIds = articles.map((a) => a.externalId);
   const existing = await db.article.findMany({
@@ -236,6 +238,8 @@ export async function upsertArticles(
     inserted,
     updated: toUpdate.length,
     unchanged: unchangedExternalIds.length,
+    // New or rewritten articles. Only these need enrichment jobs.
+    changedExternalIds: [...toCreate.map((a) => a.externalId), ...toUpdate.map((a) => a.externalId)],
   };
 }
 

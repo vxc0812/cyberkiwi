@@ -8,6 +8,8 @@ import {
   sendNativeNotification,
 } from '../services/notificationService';
 import { checkServerAiStatus } from '../services/apiAdapter';
+import { AiKeySection } from './AiKeySection';
+import { AuthPanel } from './AuthPanel';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -768,57 +770,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
-          {/* Google Gemini AI API Key */}
-          <div className={`p-4 rounded-card border space-y-3 ${
-            settings.theme === 'dark' ? 'border-neutral-800 bg-neutral-950/60' : 'border-neutral-200 bg-neutral-50/80'
-          }`}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
-                <div>
-                  <span className="block text-sm font-black">{t.settings.aiServiceStatus}</span>
-                  <span className="text-sm text-neutral-400">{t.settings.aiServiceStatusDesc}</span>
-                </div>
-              </div>
-            </div>
+          {/* Account: login, register, sign out */}
+          <AuthPanel theme={settings.theme} />
 
-            <div className="flex items-center gap-2">
-              <p className="flex-1 text-sm text-neutral-400">
-                {settings.language === 'en'
-                  ? 'AI is managed by the CyberKiwi server. Keys are never stored on this device.'
-                  : 'A IA é gerenciada pelo servidor CyberKiwi. Chaves nunca ficam armazenadas neste dispositivo.'}
-              </p>
-
-              <button
-                type="button"
-                onClick={handleValidateGemini}
-                disabled={isValidatingGemini}
-                className="px-3 py-2.5 rounded-control bg-purple-500/20 border border-purple-500/40 text-purple-400 hover:bg-purple-500/30 disabled:opacity-50 font-bold text-sm flex items-center gap-1.5 transition-colors shrink-0"
-              >
-                {isValidatingGemini ? (
-                  <RotateCcw className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                )}
-                <span>{isValidatingGemini ? t.settings.checkingAiStatus : t.settings.checkAiStatus}</span>
-              </button>
-            </div>
-
-            {/* Validation Feedback Status Message */}
-            {geminiValidation.status === 'valid' && (
-              <div className="flex items-center gap-2 p-2.5 rounded-control bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm font-medium">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-                <span>{geminiValidation.message || t.settings.aiStatusAvailable}</span>
-              </div>
-            )}
-
-            {geminiValidation.status === 'invalid' && (
-              <div className="flex items-center gap-2 p-2.5 rounded-control bg-red-500/10 border border-red-500/30 text-red-400 text-sm font-medium">
-                <AlertTriangle className="w-4 h-4 shrink-0 text-red-400" />
-                <span>{geminiValidation.message || t.settings.aiStatusUnavailable}</span>
-              </div>
-            )}
-          </div>
+          {/* Your own Gemini key (stored in the Keychain/Keystore on native; memory on web unless encrypted) */}
+          <AiKeySection theme={settings.theme} />
 
           {/* Layout Grid Columns */}
           <div>

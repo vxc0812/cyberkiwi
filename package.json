@@ -10,7 +10,7 @@
     "dev": "tsx server.ts",
     "build": "vite build && node scripts/build-server.mjs",
     "start": "node dist/server.cjs",
-    "test": "tsx tests/clustering.test.ts && tsx tests/opml.test.ts && tsx tests/readability.test.ts && tsx tests/netSafety.test.ts && tsx tests/ingestion-contract.test.ts && tsx tests/feed-policy.test.ts && tsx tests/client-api.test.ts && tsx tests/nvd-adapter.test.ts && tsx tests/load-env.test.ts && tsx tests/cybersec-blocks.test.ts && tsx tests/sanitize.test.ts && tsx tests/feed-parser.test.ts && tsx tests/external-url.test.ts && tsx tests/resource-limits.test.ts && tsx tests/network-address.test.ts && tsx tests/ai-guard.test.ts && tsx tests/cleanup.test.ts",
+    "test": "tsx tests/clustering.test.ts && tsx tests/opml.test.ts && tsx tests/readability.test.ts && tsx tests/netSafety.test.ts && tsx tests/ingestion-contract.test.ts && tsx tests/feed-policy.test.ts && tsx tests/client-api.test.ts && tsx tests/nvd-adapter.test.ts && tsx tests/load-env.test.ts && tsx tests/cybersec-blocks.test.ts && tsx tests/sanitize.test.ts && tsx tests/feed-parser.test.ts && tsx tests/external-url.test.ts && tsx tests/resource-limits.test.ts && tsx tests/network-address.test.ts && tsx tests/ai-guard.test.ts && tsx tests/cleanup.test.ts && tsx tests/ai-byok.test.ts && tsx tests/http-security.test.ts && tsx tests/enrichment-rules.test.ts && tsx tests/push-providers.test.ts && tsx tests/client-auth-keys.test.ts && tsx tests/push-rules.test.ts && tsx tests/app-links.test.ts",
     "make-icon": "node scripts/make-icon.js",
     "build:win": "npm run build && npm run make-icon && electron-builder --win",
     "publish:win": "npm run build && npm run make-icon && electron-builder --win --publish always",
@@ -36,7 +36,11 @@
     "db:seed": "tsx server/ingestion/seed.ts",
     "test:db": "node scripts/test-db.cjs",
     "release:check-api": "node scripts/require-api-url.cjs",
-    "catalog:check": "tsx server/ingestion/catalogCheck.ts"
+    "catalog:check": "tsx server/ingestion/catalogCheck.ts",
+    "worker:enrich": "tsx server/enrichment/run-worker.ts",
+    "worker:push": "tsx server/push/run-worker.ts",
+    "auth:invite": "tsx server/auth/cli.ts invite",
+    "auth:promote": "tsx server/auth/cli.ts promote"
   },
   "build": {
     "appId": "com.cyberkiwi.client",
@@ -99,6 +103,7 @@
     "@capacitor/keyboard": "^8.0.6",
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/preferences": "^8.0.1",
+    "@capacitor/push-notifications": "^8.1.3",
     "@capacitor/share": "^8.0.1",
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.3",
@@ -109,6 +114,7 @@
     "@mozilla/readability": "^0.6.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "capacitor-secure-storage-plugin": "^0.14.2",
     "dompurify": "^3.4.17",
     "dotenv": "^17.2.3",
     "electron-updater": "^6.8.9",

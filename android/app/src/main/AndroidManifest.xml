@@ -25,6 +25,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Verified App Links: https://cyberkiwi.app/story/<id>. Needs /.well-known/assetlinks.json on the domain. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="cyberkiwi.app" android:pathPrefix="/story/" />
+            </intent-filter>
+
+            <!-- Custom scheme for notification taps: cyberkiwi://story/<id>. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cyberkiwi" android:host="story" />
+            </intent-filter>
+
         </activity>
 
         <provider

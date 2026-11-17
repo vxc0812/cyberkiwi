@@ -1,9 +1,16 @@
 import express, { Request, Response as ExpressResponse, NextFunction } from 'express';
 import path from 'path';
 import { parseFeedBounded, stripTags } from './server/feedParser';
-import { configuredAiToken, requireAiAccess, requireAiQuota } from './server/aiGuard';
-import { isLocalDevOrigin } from './server/originPolicy';
-import { asRoute, handleCurate, handleSummarize, handleTranslate } from './server/aiRoutes';
+import { BYOK_HEADER, configuredAiToken, isWellFormedGeminiKey, requireAiCaller, type AiCaller } from './server/aiGuard';
+import { asRoute, handleCurate, handleSummarize, handleTranslate, handleValidateKey } from './server/aiRoutes';
+import { attachSession, principalOf } from './server/auth/middleware';
+import { requireSafeOrigin } from './server/auth/csrf';
+import { createAuthRouter } from './server/auth/routes';
+import { createAdminRouter } from './server/auth/adminRoutes';
+import { createDevicesRouter } from './server/devices/routes';
+import { createCorsMiddleware, parseAllowedOrigins } from './server/http/cors';
+import { createEnrichmentStatsRouter } from './server/enrichment/stats';
+import { appLinkConfigFromEnv, appLinkRoutes } from './server/http/appLinks';
 import {
   BoundedCache,
   FEED_FETCH_CONCURRENCY,
@@ -33,7 +40,9 @@ const PORT = process.env.PORT ? Number(process.env.PORT) : 3000;
 // Loopback unless HOST says otherwise. Binding every interface is never the default (report F15, F19).
 const HOST = process.env.HOST?.trim() || '127.0.0.1';
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
-const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || (IS_PRODUCTION ? 'https://cyberkiwi.app' : '');
+// Exact origins allowed to make credentialed requests in production (comma-separated). Native apps add
+// their own origins, for example capacitor://localhost on iOS and https://localhost on Android.
+const ALLOWED_ORIGINS = parseAllowedOrigins(process.env.ALLOWED_ORIGIN || (IS_PRODUCTION ? 'https://cyberkiwi.app' : ''));
 // Startup assertion: a production server that listens beyond loopback must name its origin explicitly.
 if (IS_PRODUCTION && !LOOPBACK_HOSTS.has(HOST) && !process.env.ALLOWED_ORIGIN) {
   throw new Error('Refusing to start in production: a non-loopback HOST requires an explicit ALLOWED_ORIGIN');
@@ -106,31 +115,14 @@ app.use((req: Request, res: ExpressResponse, next: NextFunction) => {
   next();
 });
 
-// CORS - restrictive in production, permissive in dev
-app.use((req: Request, res: ExpressResponse, next: NextFunction) => {
-  const origin = req.headers.origin;
-  
-  if (IS_PRODUCTION) {
-    // Production: exact match only
-    if (origin === ALLOWED_ORIGIN) {
-      res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
-    }
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-    res.setHeader('Access-Control-Allow-Credentials', 'false');
-  } else if (isLocalDevOrigin(origin)) {
-    // Development: only local origins (the Vite dev server, loopback pages and the app shells).
-    res.setHeader('Access-Control-Allow-Origin', origin as string);
-    res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  }
+// CORS: exact allowlisted origins with credentials in production; local origins in development.
+app.use(createCorsMiddleware({ production: IS_PRODUCTION, allowedOrigins: ALLOWED_ORIGINS }));
 
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(200);
-  }
-  next();
-});
+// Accounts: resolve the caller from a bearer token or the session cookie (never rejects anonymous
+// requests), then refuse cross-origin and cookie-based state changes that lack the CSRF header.
+const db = getPrisma();
+app.use('/api/', attachSession(db));
+app.use('/api/', requireSafeOrigin({ allowedOrigins: ALLOWED_ORIGINS }));
 
 // Rate limiting
 const apiLimiter = rateLimit({
@@ -552,14 +544,75 @@ app.get('/api/gemini/status', (_req: Request, res: ExpressResponse) => {
   });
 });
 
-const aiGenerate = (args: any) => getGeminiClient().models.generateContent(args);
+const platformGenerate = (args: any) => getGeminiClient().models.generateContent(args);
 
-app.post('/api/gemini/summarize', requireAiAccess, requireAiQuota, asRoute(handleSummarize, () => aiGenerate, 'summarize'));
-app.post('/api/gemini/curate', requireAiAccess, requireAiQuota, asRoute(handleCurate, () => aiGenerate, 'curate block'));
-app.post('/api/gemini/translate', requireAiAccess, requireAiQuota, asRoute(handleTranslate, () => aiGenerate, 'translate'));
+/** A model call made with the caller's own key (BYOK). The key is used for this request only. */
+function generateWithKey(userKey: string) {
+  return (args: any) =>
+    new GoogleGenAI({ apiKey: userKey, httpOptions: { headers: { 'User-Agent': 'CyberKiwi/1.0' } } }).models.generateContent(args);
+}
+
+/** The model client for this request: the caller's key for BYOK, the platform key otherwise. */
+function generatorFor(res: ExpressResponse) {
+  const caller = res.locals.aiCaller as AiCaller | undefined;
+  return caller?.kind === 'byok' ? generateWithKey(caller.userKey) : platformGenerate;
+}
+
+const aiGuard = requireAiCaller({
+  db,
+  platformKeyConfigured: () => Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'),
+});
+
+app.post('/api/gemini/summarize', aiGuard, asRoute(handleSummarize, generatorFor, 'summarize'));
+app.post('/api/gemini/curate', aiGuard, asRoute(handleCurate, generatorFor, 'curate block'));
+app.post('/api/gemini/translate', aiGuard, asRoute(handleTranslate, generatorFor, 'translate'));
+
+// Key check for BYOK. Rate-limited per signed-in user, or per IP when anonymous. No spend on the platform key.
+const validateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: IS_PRODUCTION ? 6 : 30,
+  keyGenerator: (req, res) => {
+    const principal = principalOf(res as unknown as ExpressResponse);
+    return principal ? `user:${principal.userId}` : ipKeyGenerator(req.ip || 'unknown');
+  },
+  message: { success: false, error: 'Too many key checks, please wait a minute' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.post('/api/gemini/validate-key', validateLimiter, async (req: Request, res: ExpressResponse) => {
+  res.set('Cache-Control', 'no-store');
+  const key = req.get(BYOK_HEADER);
+  delete req.headers[BYOK_HEADER];
+  if (key === undefined || !isWellFormedGeminiKey(key)) {
+    return res.status(400).json({ success: false, error: 'AI key format is not valid' });
+  }
+  const out = await handleValidateKey(generateWithKey(key));
+  return res.status(out.status).json(out.json);
+});
+
+// Accounts (invite-only). Login and registration are rate-limited per IP.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: IS_PRODUCTION ? 20 : 200,
+  keyGenerator: (req) => ipKeyGenerator(req.ip || 'unknown'),
+  message: { success: false, error: 'Too many attempts. Try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/auth', createAuthRouter(db, { secureCookies: IS_PRODUCTION }));
+app.use('/api/admin', createAdminRouter(db));
+app.use('/api/devices', createDevicesRouter(db));
+
+// iOS and Android app-association files. 404 until APPLE_TEAM_ID and ANDROID_CERT_SHA256 are configured.
+app.use(appLinkRoutes(appLinkConfigFromEnv()));
+
+// Operator enrichment stats (admin session). Mounted before the public read API.
+app.use('/api/v1/enrichment', createEnrichmentStatsRouter(db));
 
 // Read-only persisted-content API (Phase 1). Clients never trigger fetches through it.
-app.use('/api/v1', createReadApi(getPrisma(), { adminToken: process.env.ADMIN_TOKEN || undefined }));
+app.use('/api/v1', createReadApi(db, { adminToken: process.env.ADMIN_TOKEN || undefined }));
 
 // JSON error handler: no stack traces or HTML to clients (e.g. oversize bodies).
 app.use((err: any, _req: Request, res: ExpressResponse, _next: NextFunction) => {

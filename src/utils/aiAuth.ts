@@ -1,15 +1,28 @@
 /**
- * Authorization header for the server's AI routes.
+ * Headers for the server's AI routes.
  *
- * The desktop app receives a per-launch token from its main process. Plain browser and mobile clients
- * have no token, so they send no header, and the server answers the AI routes with 503 or 401. The
- * token is never placed in the web bundle, in storage or in a URL.
+ * - X-User-AI-Key: the user's own Gemini key, read from the key store for this request only.
+ * - Authorization: the desktop app's per-launch token, when running inside Electron. Plain browsers and
+ *   mobile apps have none. The token is never placed in the web bundle, in storage or in a URL.
  */
-export async function aiAuthHeaders(): Promise<Record<string, string>> {
+import type { AiKeyStore } from '../services/aiKeyStore';
+import { getDefaultAiKeyStore } from '../services/aiKeyStoreFactory';
+
+export const USER_AI_KEY_HEADER = 'X-User-AI-Key';
+
+export async function aiAuthHeaders(store?: AiKeyStore): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
   try {
-    const token = await window.electronAPI?.getAiAccessToken?.();
-    return token ? { Authorization: `Bearer ${token}` } : {};
+    const desktopToken = await window.electronAPI?.getAiAccessToken?.();
+    if (desktopToken) headers.Authorization = `Bearer ${desktopToken}`;
   } catch {
-    return {};
+    // No desktop bridge: the request goes without a desktop token.
   }
+  try {
+    const key = await (store ?? (await getDefaultAiKeyStore())).get();
+    if (key) headers[USER_AI_KEY_HEADER] = key;
+  } catch {
+    // A locked or unavailable key store means no BYOK header. The server then applies its own rules.
+  }
+  return headers;
 }
