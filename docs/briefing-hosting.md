@@ -29,3 +29,11 @@ The Express server is the practitioner application's backend. Its SPA fallback a
 - **Express bundle (production):** `/api/v1/stories`, `/api/v1/stories/:id`, and `/api/v1/articles` return JSON 404. The enrichment stats route requires an admin session.
 
 CI runs this check after the build. See `.github/workflows/briefing.yml`.
+
+## Gates before the Express backend is public
+
+The static briefing does not expose the Express routes, so the pilot can proceed without these. They are hard gates: none may be skipped if the Express backend is deployed on a public host.
+
+- **F5, BYOK quota rows (accepted for the static pilot only).** Unauthenticated requests with well-formed Gemini-shaped keys insert quota rows and trigger outbound calls. Before the Express backend is public, either validate the key before consuming quota, or charge only after upstream success, and add a retention job for `AiQuotaUsage` rows.
+- **Re-scan.** The security scan must cover the revision being deployed, with its findings resolved or accepted in writing.
+- **Database integration suites.** `npm run test:db` must pass on that revision in CI.
