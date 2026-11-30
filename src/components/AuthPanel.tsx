@@ -73,7 +73,7 @@ export function AuthPanel({ theme }: Props) {
       } else {
         await register(email.trim(), password, inviteCode.trim());
         setMode('login');
-        setMessage({ tone: 'ok', text: 'Account created. Sign in to continue.' });
+        setMessage({ tone: 'ok', text: 'Registration received. Sign in to continue.' });
       }
       setPassword('');
       setInviteCode('');

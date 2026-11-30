@@ -120,7 +120,8 @@ async function makeUser(email: string, role: 'USER' | 'ADMIN' = 'USER'): Promise
   const reply = await register(email, code);
   assert.equal(reply.status, 201, `register ${email}: ${reply.text}`);
   if (role === 'ADMIN') await db.user.update({ where: { email }, data: { role: 'ADMIN' } });
-  return reply.json.user.id;
+  // Registration does not return the account, so read its id from the database.
+  return (await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } })).id;
 }
 
 async function main(): Promise<void> {
@@ -153,7 +154,7 @@ async function main(): Promise<void> {
     await check('registration: a valid invite creates the account, stores the email lower-cased, and returns no hash', async () => {
       const reply = await register('  Vishal@Example.COM ', code);
       assert.equal(reply.status, 201);
-      assert.equal(reply.json.user.email, 'vishal@example.com');
+      assert.equal(reply.json.user, undefined, 'registration does not return the account');
       assert.equal(reply.text.includes('scrypt$'), false, 'password hash is never returned');
       const row = await db.user.findUniqueOrThrow({ where: { email: 'vishal@example.com' } });
       assert.match(row.passwordHash, /^scrypt\$/);
@@ -184,10 +185,12 @@ async function main(): Promise<void> {
       assert.equal((await register('revoked@example.com', toRevoke.code)).status, 400);
     });
 
-    await check('registration: an email that is already taken gets the same generic refusal', async () => {
-      const reply = await register('vishal@example.com', await newInvite());
-      assert.equal(reply.status, 400);
-      assert.equal(reply.json.error, 'Registration could not be completed');
+    await check('registration: an email that is already taken gets the same response as a new one', async () => {
+      const fresh = await register('brand-new-person@example.com', await newInvite());
+      const taken = await register('vishal@example.com', await newInvite());
+      assert.equal(taken.status, fresh.status);
+      assert.deepEqual(taken.json, fresh.json, 'the two responses must be identical');
+      assert.equal(taken.json.message, 'Registration received. Sign in to continue.');
     });
 
     await check('login: a wrong password and an unknown email return the identical response', async () => {

@@ -72,7 +72,11 @@ export function createDevicesRouter(db: PrismaClient, sender: RoutingPushSender 
 
     const userId = principalOf(res)!.userId;
     const existing = await db.device.findUnique({ where: { pushToken }, select: { id: true, userId: true } });
-    if (!existing || existing.userId !== userId) {
+    // A token registered to another account is never taken over. Only its owner can change that registration.
+    if (existing && existing.userId !== userId) {
+      return res.status(409).json({ success: false, error: 'This device token cannot be registered from this account.' });
+    }
+    if (!existing) {
       const count = await db.device.count({ where: { userId, revokedAt: null } });
       if (count >= MAX_DEVICES_PER_USER) {
         return res.status(409).json({ success: false, error: 'Too many devices. Remove one and try again.' });
@@ -81,10 +85,11 @@ export function createDevicesRouter(db: PrismaClient, sender: RoutingPushSender 
 
     const now = new Date();
     const prefs = sanitizePrefs(req.body?.notificationPrefs);
+    // The owner is set only on create. An update never changes userId.
     const device = await db.device.upsert({
       where: { pushToken },
       create: { userId, platform, pushToken, appVersion: appVersion.slice(0, 40), notificationPrefs: { ...prefs }, lastSeenAt: now },
-      update: { userId, platform, appVersion: appVersion.slice(0, 40), notificationPrefs: { ...prefs }, lastSeenAt: now, revokedAt: null },
+      update: { platform, appVersion: appVersion.slice(0, 40), notificationPrefs: { ...prefs }, lastSeenAt: now, revokedAt: null },
       select: { id: true, platform: true, appVersion: true, notificationPrefs: true, createdAt: true },
     });
     const available = platform === 'ANDROID' ? sender.status().android : platform === 'IOS' ? sender.status().ios : false;

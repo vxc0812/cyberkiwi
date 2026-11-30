@@ -55,14 +55,13 @@ async function readError(res: Response, fallback: string): Promise<AuthError> {
   return new AuthError(body.error || fallback, res.status);
 }
 
-export async function register(email: string, password: string, inviteCode: string): Promise<AuthUser> {
+/** Registration never reveals whether the email was already registered, so it returns nothing on success. */
+export async function register(email: string, password: string, inviteCode: string): Promise<void> {
   const res = await apiFetch('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({ email, password, inviteCode }),
   });
   if (!res.ok) throw await readError(res, 'Registration could not be completed');
-  const body = (await res.json()) as { user: AuthUser };
-  return body.user;
 }
 
 export async function login(email: string, password: string): Promise<AuthUser> {

@@ -41,6 +41,9 @@ function tokenResponse(res: Response, issued: { token: string; expiresAt: Date; 
   };
 }
 
+/** Same text for a new email and an existing one, so the response reveals nothing about registered addresses. */
+const REGISTRATION_RECEIVED = 'Registration received. Sign in to continue.';
+
 export function createAuthRouter(db: PrismaClient, options: { secureCookies: boolean }): Router {
   const router = Router();
 
@@ -54,19 +57,19 @@ export function createAuthRouter(db: PrismaClient, options: { secureCookies: boo
 
     try {
       const passwordHash = await hashPassword(req.body.password);
-      const user = await db.$transaction(async (tx) => {
+      await db.$transaction(async (tx) => {
         const inviteId = await redeemInvite(tx, code);
         if (!inviteId) throw new InviteRejected();
-        return tx.user.create({ data: { email, passwordHash, inviteId }, select: { id: true, email: true } });
+        return tx.user.create({ data: { email, passwordHash, inviteId }, select: { id: true } });
       });
-      return res.status(201).json({ success: true, user });
+      return res.status(201).json({ success: true, message: REGISTRATION_RECEIVED });
     } catch (err) {
       if (err instanceof InviteRejected) {
         return res.status(400).json({ success: false, error: 'Invite code is not valid' });
       }
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        // Same message whether the email exists or the invite was spent: no account enumeration.
-        return res.status(400).json({ success: false, error: 'Registration could not be completed' });
+        // An existing email gets the same response as a new one, so a valid invite cannot be used to test addresses.
+        return res.status(201).json({ success: true, message: REGISTRATION_RECEIVED });
       }
       console.error('[auth] register failed:', (err as Error).message);
       return res.status(500).json({ success: false, error: 'Internal server error' });
