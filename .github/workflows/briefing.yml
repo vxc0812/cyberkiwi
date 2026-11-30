@@ -47,3 +47,43 @@ jobs:
           name: briefing-site
           path: dist/briefing
           if-no-files-found: error
+
+  database-integration:
+    name: PostgreSQL integration and route tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cyberkiwi
+          POSTGRES_PASSWORD: cyberkiwi
+          POSTGRES_DB: cyberkiwi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cyberkiwi -d cyberkiwi"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # The suite refuses any database whose name does not end in _test.
+      TEST_DATABASE_URL: postgresql://cyberkiwi:cyberkiwi@localhost:5432/cyberkiwi_test?schema=public
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run db:generate
+
+      # Creates cyberkiwi_test, applies every migration, then runs the five database suites.
+      - name: Run database integration suites
+        run: npm run test:db
