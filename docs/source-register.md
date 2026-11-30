@@ -8,6 +8,6 @@ This is the operational register for the public CyberKiwi briefing. Candidate so
 
 Record separate permissions for collection, storage, public display, AI processing, and redistribution through digests or exports. Specify permitted fields or excerpts and retention limits. Record restrictions and link the applicable terms or written permission. Unknown or expired permissions block the corresponding use. Before collecting, publishing, processing with AI, or exporting, the editor checks the relevant permissions. When rights change, review existing copies, derived records, and future collection.
 
-The [publisher policy](policies/publisher-content-policy.md) is a draft. Fill in the operator-approved contact and effective date and review the text before publishing it.
+The publisher policy is a draft (`docs/policies/publisher-content-policy.md`) that is not yet committed to this repository. Its owner must confirm ownership, fill in the operator-approved contact and effective date, and review the text before it is committed or published.
 
 The build uses the machine-readable companion [`source-register.json`](source-register.json). Keep it synchronized with this register. A source may be referenced by a published record only when its status is `approved`, its permission includes `public-display`, and its permission has not expired.
