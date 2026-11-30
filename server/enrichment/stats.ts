@@ -60,7 +60,7 @@ export async function enrichmentStats(db: PrismaClient, now: Date = new Date()):
   };
 }
 
-/** Mounted at /api/v1/enrichment before the public read API, so the stats path is never handled there. */
+/** Mounted at /api/v1/enrichment before the raw-read boundary; guards keep it admin-only. */
 export function createEnrichmentStatsRouter(db: PrismaClient): Router {
   const router = Router();
   router.get('/stats', requireUser, requireRole('ADMIN'), async (_req: Request, res: Response) => {

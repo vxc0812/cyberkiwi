@@ -1,0 +1,49 @@
+name: Public briefing
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-exposure:
+    name: Lint, test, build, and exposure check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The Prisma client is generated, not committed. Lint and the server bundle need it.
+      - name: Generate Prisma client
+        run: npm run db:generate
+
+      - name: Type check
+        run: npm run lint
+
+      - name: Unit and publication tests
+        run: npm test
+
+      - name: Production build (content check, web app, briefing, server bundle)
+        run: npm run build
+
+      - name: Briefing exposure check
+        run: node scripts/check-briefing-exposure.mjs
+
+      - name: Upload briefing output
+        uses: actions/upload-artifact@v4
+        with:
+          name: briefing-site
+          path: dist/briefing
+          if-no-files-found: error

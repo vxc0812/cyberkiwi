@@ -27,7 +27,7 @@ import { sanitizeArticleHtml } from './server/sanitize';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { URL } from 'url';
 import { createHash } from 'crypto';
-import { createReadApi } from './server/api/readApi';
+import { createRawReadApiBoundary } from './server/api/rawReadBoundary';
 import { getPrisma } from './server/db/client';
 import { validateOutboundUrl, safeFetchText } from './server/netSafety';
 
@@ -611,8 +611,9 @@ app.use(appLinkRoutes(appLinkConfigFromEnv()));
 // Operator enrichment stats (admin session). Mounted before the public read API.
 app.use('/api/v1/enrichment', createEnrichmentStatsRouter(db));
 
-// Read-only persisted-content API (Phase 1). Clients never trigger fetches through it.
-app.use('/api/v1', createReadApi(db, { adminToken: process.env.ADMIN_TOKEN || undefined }));
+// Raw ingestion clusters are not part of the public briefing deployment. The boundary
+// returns JSON 404s in public mode instead of allowing the SPA fallback to answer with HTML.
+app.use('/api/v1', createRawReadApiBoundary(db));
 
 // JSON error handler: no stack traces or HTML to clients (e.g. oversize bodies).
 app.use((err: any, _req: Request, res: ExpressResponse, _next: NextFunction) => {

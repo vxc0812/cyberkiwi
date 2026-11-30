@@ -14,9 +14,14 @@ await build({
   packages: 'external',
   sourcemap: true,
   outfile: join(root, 'dist', 'server.cjs'),
+  banner: {
+    // The generated Prisma client reads import.meta.url. A CJS bundle has none, so supply the bundle's own URL.
+    js: 'var __importMetaUrl = require("url").pathToFileURL(__filename).href;',
+  },
   define: {
     // Fold the dev branch (vite middleware) out of the production bundle.
     'process.env.NODE_ENV': '"production"',
+    'import.meta.url': '__importMetaUrl',
   },
 });
 

@@ -1,12 +1,10 @@
 # Visual pass: calm, readable story cards
 
-Status: proposed, not implemented. Product and content decisions (AI-written guidance, citations, audience views, review workflow) are in [content-plan.md](content-plan.md) and are out of scope here.
+Status: proposed, not implemented. The public story layout uses editor-approved guidance. Story fields, citations, and publication rules are in [content-plan.md](content-plan.md).
 
 ## Scope
 
-This pass changes typography, casing, metadata presentation, corner radius and reading hierarchy. It does not change content, data, navigation structure, the reader or the palette.
-
-The pass is one coordinated change, because type size, line height and radius affect every card and every label.
+The first build adds the public Latest list, everyday topic navigation, and story detail. This is a navigation change from the existing practitioner dashboard. The visual guidance below applies to the public briefing.
 
 ## Direction
 
@@ -36,39 +34,13 @@ Measured contrast, computed from these values:
 - `#525252` on `#f5f5f5`: 7.17:1
 - `#f97316` focus ring on `#0a0b0e`: 7.02:1
 
-Not measured yet: the risk-label pairs. They are measured during implementation, and any pair under 4.5:1 for text is changed before merge.
+Not measured yet: the action-label pairs. They are measured during implementation, and any pair under 4.5:1 for text is changed before merge.
 
 ## Layout concept
 
-Desktop (1440px): a single column of story cards with a fixed reading measure, and the filter bar above it.
+Lead with **Do I need to act?**, followed by **Latest updates**. Offer topic links for **Phones & apps**, **Accounts & passwords**, **Scams & shopping**, **School & family**, and **Home devices**. Each topic shows the relevant approved stories. Topics wrap on narrow screens and have visible keyboard focus. The story links and topic navigation work without an account.
 
-```
-+--------------------------------------------------------------+
-| CyberKiwi            [Search]                    [Settings]  |
-+--------------------------------------------------------------+
-| All stories  For home  For business  For travel and vehicles |
-+--------------------------------------------------------------+
-| Filter: [Urgent] [Act this week] [Good to know]              |
-|                                                              |
-| +----------------------------------------------------------+ |
-| | Headline in the display face                              | |
-| | Source name · Date                                        | |
-| | Summary text, about 70 characters per line                | |
-| |                                                           | |
-| | +------------------------------------------------------+  | |
-| | | What to do                                           |  | |
-| | | 1  Change the router password                        |  | |
-| | | 2  Turn on automatic updates                         |  | |
-| | +------------------------------------------------------+  | |
-| |                                                           | |
-| | [Details]                                                 | |
-| +----------------------------------------------------------+ |
-+--------------------------------------------------------------+
-```
-
-Mobile (390px): the same order, one card per row, filters in a horizontal scroll with every option labelled, and the What to do panel full width inside the card margins.
-
-Alignment: left-aligned text throughout. Centered text is limited to empty states.
+Show the headline, action label, who should check, and the first step where relevant. On the story page, show the three reader answers and supporting sources before the technical details and timeline.
 
 ## Typography
 
@@ -101,12 +73,12 @@ Sentence case applies to labels, buttons, headings, navigation and empty states.
 
 | Element | Rule | Example |
 | --- | --- | --- |
-| Labels, buttons, headings, navigation | Sentence case | “For home”, “Change your password” |
+| Labels, buttons, headings, navigation | Sentence case | “Phones & apps”, “Change your password” |
 | CVE identifiers | As published | `CVE-2026-1234` |
 | Established acronyms | Uppercase | CVSS, KEV, EPSS, VPN, USB |
 | Product and brand names | As the vendor writes them | iPhone, Wi-Fi, macOS |
 | Source names | As the publisher writes them | CISA, Microsoft Security Response Center |
-| Risk labels | Sentence case | “Urgent”, “Act this week”, “Good to know” |
+| Action labels | Sentence case | Act now, Check if this applies, No action needed right now |
 | Decorative uppercase | Removed | `uppercase tracking-wider` on headings and source labels |
 
 The current inventory is 86 `uppercase` class uses in `src/`. Each one is reviewed against this table, and only the decorative ones are removed.
@@ -122,7 +94,7 @@ Tokens are defined in `src/index.css` with Tailwind’s `@theme`, so they genera
 | `--radius-hero` | 24px | `rounded-hero` | `rounded-3xl` (10 uses) | Banners and the page-level hero |
 | `--radius-card` | 16px | `rounded-card` | `rounded-2xl` (58 uses) | Story cards and panels |
 | `--radius-control` | 12px | `rounded-control` | `rounded-xl` (78 uses) | Buttons, inputs, menus |
-| `--radius-chip` | 8px | `rounded-chip` | `rounded-lg` (26 uses) | Badges, chips, risk labels |
+| `--radius-chip` | 8px | `rounded-chip` | `rounded-lg` (26 uses) | Badges, chips, action labels |
 
 Unchanged: `rounded-full` (14 uses) for dots, avatars and pills, and `rounded` (4px, 37 uses) for small inline marks such as checkboxes. Those two are documented exceptions.
 
@@ -144,11 +116,11 @@ Each replacement is checked at its use site. A `rounded-xl` on a card, or a `rou
 
 ## Data this pass depends on
 
-The visual pass uses only fields the story API already returns: `title`, `summary`, `sources`, `articles` (with each article’s source and date), and `lastPublishedAt`. It does not depend on risk levels, affected-device lists, steps or CVE fields. Those are defined in [content-plan.md](content-plan.md). Until they exist, the What to do panel and the risk labels are hidden, and the card shows the headline, source, date and summary only.
+The Latest list, topic views, and story pages use only validated, editor-approved records. See the [publishing contract](content-plan.md#public-data-boundary).
 
 ## Implementation order
 
-1. Install the three font packages at exact versions. Copy the WOFF2 files, declare `@font-face`, and set the families and fallback stacks on the root. No component changes.
+1. Build public Latest, topic navigation, and story routes against the approved records. Reuse the local font assets and verify their loading.
 2. Add the four radius tokens in `@theme`. Replace the classes listed above, checking each use site.
 3. Replace decorative uppercase using the casing table.
 4. Replace the metadata separators with grouped elements.
@@ -161,7 +133,7 @@ Each item is a check to run after implementation. None is verified yet.
 
 - **Widths:** 1440px, 1024px and 390px. Headlines, summaries, metadata groups and the filter bar must not clip, overlap or force horizontal scroll.
 - **200% zoom:** no content clipped or unreachable at 320px CSS width.
-- **Themes:** light and dark. Re-measure the secondary text pairs and any risk-label pairs. Any text pair under 4.5:1 is changed before merge.
+- **Themes:** light and dark. Re-measure the secondary text pairs and any action-label pairs. Any text pair under 4.5:1 is changed before merge.
 - **Keyboard:** tab through the card list, the filter bar and one open story. Each control shows a visible focus ring.
 - **Reduced motion:** with `prefers-reduced-motion: reduce`, the ticker is static and no layout motion remains.
 - **Fonts:** the built app loads the three families from local files only. No request to a third-party font host.
@@ -172,5 +144,5 @@ Verification uses the dev server and browser screenshots. Anything that cannot b
 ## Out of scope
 
 - The palette, including the near-black base and the default orange accent.
-- Data, API and content changes, including AI guidance, citations, audience views and review workflow (see [content-plan.md](content-plan.md)).
-- Navigation structure and the reader, beyond the typography and radius changes.
+- Data, API and content changes, including publication workflow and citation storage (see [content-plan.md](content-plan.md)).
+- Changes to the existing practitioner dashboard and its reader.

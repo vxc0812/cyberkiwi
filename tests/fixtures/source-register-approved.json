@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "consumer-security-office",
+      "publisher": "Consumer Security Office",
+      "officialUrl": "https://security-office.example.org",
+      "status": "approved",
+      "approvedUses": ["collection", "storage", "public-display"],
+      "evidenceUrl": "https://security-office.example.org/terms",
+      "approvedAt": "2026-11-01T00:00:00Z",
+      "reviewAt": "2026-12-01T00:00:00Z",
+      "expiresAt": "2027-01-01T00:00:00Z"
+    }
+  ]
+}

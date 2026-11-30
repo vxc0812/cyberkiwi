@@ -40,6 +40,8 @@ Use `.env` for shared defaults and `.env.local` for git-ignored local overrides.
 | `PORT` | Server port (default `3000`). |
 | `ALLOWED_ORIGIN` | Allowed CORS origin in production. |
 | `TRUST_PROXY_HOPS` | Number of trusted reverse proxies in front of the server (default `0`). Set only when a proxy is in front. |
+| `PUBLIC_BRIEFING_DEPLOYMENT` | Treat the process as a public briefing deployment; raw ingestion routes are disabled (production defaults to `true`). |
+| `ENABLE_RAW_READ_API` | Explicitly enables raw ingestion routes only on a non-public deployment; `npm run dev` sets this for local use. |
 
 ## Scripts
 
