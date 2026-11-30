@@ -246,7 +246,8 @@ function extractImageUrl(item: any, baseUrl?: string): string | undefined {
       /<img[^>]{1,500}?src=["']([^"'\s>]+)["']/i,
       /<img[^>]{1,500}?srcset=["']([^"'\s,>]+)/i,
       /<source[^>]{1,500}?srcset=["']([^"'\s,>]+)/i,
-      /url\(["']?(https?:\/\/[^'"\)\s]+\.(?:jpg|jpeg|png|webp|avif|gif))["']?\)/i
+      // The URL class is bounded like the attribute patterns above. An unbounded class rescans to the end of the text from every start.
+      /url\(["']?(https?:\/\/[^'"\)\s]{1,500}\.(?:jpg|jpeg|png|webp|avif|gif))["']?\)/i
     ];
     for (const rx of imgRegexes) {
       const match = decoded.match(rx);

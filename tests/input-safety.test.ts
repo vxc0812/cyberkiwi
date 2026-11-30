@@ -3,6 +3,7 @@ import { normalizeEmail } from '../server/auth/password';
 import { rotateRefreshToken } from '../server/auth/session';
 import { hasControlCharacters, platformFromInput } from '../server/devices/routes';
 import { asyncRoute } from '../server/http/asyncRoute';
+import { FeedParseError, parseFeedBounded } from '../server/feedParser';
 
 let failures = 0;
 async function check(name: string, fn: () => void | Promise<void>): Promise<void> {
@@ -63,6 +64,14 @@ async function main(): Promise<void> {
       handler({} as any, {} as any, (err?: unknown) => resolve(err));
     });
     assert.equal(received, boom);
+  });
+
+  await check('a feed with deeply nested item fields is rejected quickly, not parsed to the end', () => {
+    const nested = '<title>'.repeat(5_000) + 'x' + '</title>'.repeat(5_000);
+    const xml = `<rss><channel><item>${nested}</item></channel></rss>`;
+    const started = performance.now();
+    assert.throws(() => parseFeedBounded(xml), (err: any) => err instanceof FeedParseError);
+    assert.ok(performance.now() - started < 1_000, 'parse should stop at the depth limit');
   });
 
   await check('a successful async route does not call next()', async () => {

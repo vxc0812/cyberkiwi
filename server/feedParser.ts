@@ -213,7 +213,8 @@ export function parseFeedBounded(xml: string, limits: FeedLimits = DEFAULT_FEED_
     const name: string = tag.name;
     const attrs: Record<string, string> = tag.attributes ?? {};
     path.push(name);
-    if (path.length > maxDepth) fatal ??= 'feed nesting is too deep';
+    // Stop at once. Continuing would keep opening captures, and every text event walks all open captures.
+    if (path.length > maxDepth) throw new FeedParseError('feed nesting is too deep');
     const parent = path.length >= 2 ? path[path.length - 2] : undefined;
 
     if (!item) {
