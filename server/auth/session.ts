@@ -114,7 +114,10 @@ export type RefreshOutcome =
  * replaced token is treated as theft and revokes the session.
  */
 export async function rotateRefreshToken(db: PrismaClient, refreshToken: string, now: Date = new Date()): Promise<RefreshOutcome> {
-  if (!refreshToken || refreshToken.length > MAX_TOKEN_LENGTH) return { ok: false, reason: 'invalid' };
+  // The value comes straight from a request body, so any JSON type can arrive here.
+  if (typeof refreshToken !== 'string' || !refreshToken || refreshToken.length > MAX_TOKEN_LENGTH) {
+    return { ok: false, reason: 'invalid' };
+  }
   const hash = sha256Hex(refreshToken);
 
   let row = await db.session.findUnique({

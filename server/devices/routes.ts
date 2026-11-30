@@ -10,10 +10,23 @@ import { Router, type Request, type Response } from 'express';
 import type { PrismaClient } from '../../generated/prisma/client';
 import { principalOf, requireUser } from '../auth/middleware';
 import { createPushSender, type RoutingPushSender } from '../push/sender';
+import { asyncRoute } from '../http/asyncRoute';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_DEVICES_PER_USER = 20;
 const PLATFORMS = { ios: 'IOS', android: 'ANDROID', web: 'WEB' } as const;
+
+/** Maps a client-supplied platform name to its stored value. Only the listed names count, never inherited ones. */
+export function platformFromInput(raw: unknown): 'IOS' | 'ANDROID' | 'WEB' | null {
+  if (typeof raw !== 'string') return null;
+  const key = raw.toLowerCase();
+  return Object.prototype.hasOwnProperty.call(PLATFORMS, key) ? PLATFORMS[key as keyof typeof PLATFORMS] : null;
+}
+
+/** True when the text contains a control character, including NUL, which the database rejects in text. */
+export function hasControlCharacters(value: string): boolean {
+  return /[\u0000-\u001f\u007f]/.test(value);
+}
 
 export interface NotificationPrefs {
   breaking: boolean;
@@ -45,15 +58,15 @@ export function createDevicesRouter(db: PrismaClient, sender: RoutingPushSender 
   /** Which push providers are configured. Booleans only, no credentials. */
   router.get('/status', (_req: Request, res: Response) => res.json({ success: true, push: sender.status() }));
 
-  router.post('/', async (req: Request, res: Response) => {
-    const platform = typeof req.body?.platform === 'string' ? PLATFORMS[req.body.platform.toLowerCase() as keyof typeof PLATFORMS] : undefined;
+  router.post('/', asyncRoute(async (req: Request, res: Response) => {
+    const platform = platformFromInput(req.body?.platform);
     const pushToken = req.body?.pushToken;
     const appVersion = req.body?.appVersion;
     if (!platform) return res.status(400).json({ success: false, error: 'platform must be ios, android or web' });
-    if (typeof pushToken !== 'string' || pushToken.length < 16 || pushToken.length > 4096) {
+    if (typeof pushToken !== 'string' || pushToken.length < 16 || pushToken.length > 4096 || hasControlCharacters(pushToken)) {
       return res.status(400).json({ success: false, error: 'pushToken is not valid' });
     }
-    if (typeof appVersion !== 'string' || appVersion.length === 0 || appVersion.length > 40) {
+    if (typeof appVersion !== 'string' || appVersion.length === 0 || appVersion.length > 40 || hasControlCharacters(appVersion)) {
       return res.status(400).json({ success: false, error: 'appVersion is required (max 40 characters)' });
     }
 
@@ -77,7 +90,7 @@ export function createDevicesRouter(db: PrismaClient, sender: RoutingPushSender 
     const available = platform === 'ANDROID' ? sender.status().android : platform === 'IOS' ? sender.status().ios : false;
     // Registration is stored either way. pushAvailable says whether notifications can reach this device yet.
     return res.status(existing ? 200 : 201).json({ success: true, device, pushAvailable: available });
-  });
+  }));
 
   /** Changes notification preferences for one of the user's devices. Only the known keys are stored. */
   router.patch('/:id', async (req: Request, res: Response) => {

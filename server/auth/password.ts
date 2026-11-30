@@ -56,6 +56,8 @@ export function verifyAgainstDummy(password: string): Promise<boolean> {
 /** Lower-cases and trims an email. Returns null when it is not a plausible address. */
 export function normalizeEmail(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
+  // Control characters (including NUL) are never part of an address, and the database rejects NUL in text.
+  if (/[\u0000-\u001f\u007f]/.test(raw)) return null;
   const email = raw.trim().toLowerCase();
   if (email.length > 254 || !EMAIL_PATTERN.test(email)) return null;
   return email;

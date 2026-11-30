@@ -15,6 +15,7 @@ import { Router, type Request, type Response } from 'express';
 import { Prisma, type PrismaClient } from '../../generated/prisma/client';
 import { hashPassword, normalizeEmail, passwordProblem, verifyAgainstDummy, verifyPassword } from './password';
 import { redeemInvite, plausibleInviteCode } from './invites';
+import { asyncRoute } from '../http/asyncRoute';
 import {
   createSession,
   listActiveSessions,
@@ -72,7 +73,7 @@ export function createAuthRouter(db: PrismaClient, options: { secureCookies: boo
     }
   });
 
-  router.post('/login', async (req: Request, res: Response) => {
+  router.post('/login', asyncRoute(async (req: Request, res: Response) => {
     const email = normalizeEmail(req.body?.email);
     const password = req.body?.password;
     const native = req.body?.client === 'native';
@@ -106,16 +107,16 @@ export function createAuthRouter(db: PrismaClient, options: { secureCookies: boo
     res.append('Set-Cookie', sessionCookieHeader(issued.token, Math.floor(WEB_SESSION_TTL_MS / 1000), options.secureCookies));
     // The CSRF token is returned once, in the body. Web pages keep it in memory and send it in X-CSRF-Token.
     return res.json({ success: true, user: account, csrfToken: issued.csrfToken });
-  });
+  }));
 
-  router.post('/refresh', async (req: Request, res: Response) => {
+  router.post('/refresh', asyncRoute(async (req: Request, res: Response) => {
     const outcome = await rotateRefreshToken(db, req.body?.refreshToken);
     if (!outcome.ok) {
       res.set('Cache-Control', 'no-store');
       return res.status(401).json({ success: false, error: 'Session expired. Sign in again.' });
     }
     return res.json({ success: true, ...tokenResponse(res, outcome.issued) });
-  });
+  }));
 
   router.post('/logout', async (_req: Request, res: Response) => {
     const principal = principalOf(res);
