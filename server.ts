@@ -118,13 +118,8 @@ app.use((req: Request, res: ExpressResponse, next: NextFunction) => {
 // CORS: exact allowlisted origins with credentials in production; local origins in development.
 app.use(createCorsMiddleware({ production: IS_PRODUCTION, allowedOrigins: ALLOWED_ORIGINS }));
 
-// Accounts: resolve the caller from a bearer token or the session cookie (never rejects anonymous
-// requests), then refuse cross-origin and cookie-based state changes that lack the CSRF header.
-const db = getPrisma();
-app.use('/api/', attachSession(db));
-app.use('/api/', requireSafeOrigin({ allowedOrigins: ALLOWED_ORIGINS }));
-
-// Rate limiting
+// Rate limiting runs before any session lookup, so an anonymous flood cannot reach the database
+// through token or cookie resolution.
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: IS_PRODUCTION ? 60 : 300, // requests per window
@@ -135,6 +130,12 @@ const apiLimiter = rateLimit({
   skip: (req) => req.path === '/health', // Don't rate limit health checks
 });
 app.use('/api/', apiLimiter);
+
+// Accounts: resolve the caller from a bearer token or the session cookie (never rejects anonymous
+// requests), then refuse cross-origin and cookie-based state changes that lack the CSRF header.
+const db = getPrisma();
+app.use('/api/', attachSession(db));
+app.use('/api/', requireSafeOrigin({ allowedOrigins: ALLOWED_ORIGINS }));
 
 // Stricter rate limit for AI endpoints
 const aiLimiter = rateLimit({
@@ -181,8 +182,11 @@ function decodeHtmlEntities(str: string): string {
 
 /** Largest amount of description text searched for images (characters). */
 const IMG_SCAN_MAX_CHARS = 64 * 1024;
+// Total characters the image regex fallback may scan for one request, across all feeds and items.
+// Items past the budget keep their other image sources and skip only the regex fallback.
+const IMG_SCAN_BUDGET_PER_REQUEST = 256 * 1024;
 
-function extractImageUrl(item: any, baseUrl?: string): string | undefined {
+function extractImageUrl(item: any, baseUrl: string | undefined, budget: { remaining: number }): string | undefined {
   let src: string | undefined = undefined;
 
   // 1. enclosure
@@ -234,12 +238,13 @@ function extractImageUrl(item: any, baseUrl?: string): string | undefined {
   if (!src && item.thumb) src = typeof item.thumb === 'string' ? item.thumb : (item.thumb.url || item.thumb.$?.url);
   if (!src && (item.ogImage || item.twitterImage)) src = item.ogImage || item.twitterImage;
 
-  // 6. Regex scan HTML content
-  if (!src) {
+  // 6. Regex scan HTML content, within the request's shared scan budget
+  if (!src && budget.remaining > 0) {
     // Bound the scan: a long description with many unclosed "<img" tags makes unbounded [^>]+ scans
     // quadratic and blocks the event loop. Only the first IMG_SCAN_MAX_CHARS are searched, and each
     // attribute search is limited to 500 characters.
     const rawHtml = `${item.contentEncoded || ''} ${item.content || ''} ${item.description || ''} ${item.summary || ''}`.slice(0, IMG_SCAN_MAX_CHARS);
+    budget.remaining -= rawHtml.length;
     const decoded = decodeHtmlEntities(rawHtml);
     const imgRegexes = [
       /<img[^>]{1,500}?(?:data-src|data-original|data-lazy-src|data-hi-res-src)=["']([^"'\s>]+)["']/i,
@@ -316,6 +321,7 @@ const handleRssRequest = async (req: Request, res: ExpressResponse) => {
     // Duplicates are removed and the list is capped before any fetch starts (F5).
     const urls = selectFeedUrls(urlsParam);
     const allItems: any[] = [];
+    const imageScanBudget = { remaining: IMG_SCAN_BUDGET_PER_REQUEST };
 
     // At most FEED_FETCH_CONCURRENCY feeds are fetched at once for this request.
     await mapWithConcurrency(urls, FEED_FETCH_CONCURRENCY, async (url) => {
@@ -350,7 +356,7 @@ const handleRssRequest = async (req: Request, res: ExpressResponse) => {
             // Linear tag stripping. A regex here would be quadratic on crafted "<" runs.
             const rawSnippet = stripTags(item.contentSnippet || item.summary || item.content || '');
             const cleanSnippet = rawSnippet.slice(0, 300) + (rawSnippet.length > 300 ? '...' : '');
-            const imageUrl = extractImageUrl(item, feed.link || url);
+            const imageUrl = extractImageUrl(item, feed.link || url, imageScanBudget);
             const pubTime = item.isoDate ? new Date(item.isoDate).getTime() : (item.pubDate ? new Date(item.pubDate).getTime() : Date.now());
 
             const baseGuid = (typeof item.guid === 'string' && item.guid.trim()) ? item.guid.trim() : (item.link || url);

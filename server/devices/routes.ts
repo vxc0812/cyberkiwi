@@ -98,7 +98,7 @@ export function createDevicesRouter(db: PrismaClient, sender: RoutingPushSender 
   }));
 
   /** Changes notification preferences for one of the user's devices. Only the known keys are stored. */
-  router.patch('/:id', async (req: Request, res: Response) => {
+  router.patch('/:id', asyncRoute(async (req: Request, res: Response) => {
     const id = String(req.params.id);
     if (!UUID.test(id)) return res.status(400).json({ success: false, error: 'Device id must be a UUID' });
     const incoming = req.body?.notificationPrefs;
@@ -109,9 +109,11 @@ export function createDevicesRouter(db: PrismaClient, sender: RoutingPushSender 
     const current = await db.device.findFirst({ where: { id, userId }, select: { notificationPrefs: true } });
     if (!current) return res.status(404).json({ success: false, error: 'Device not found' });
     const prefs = sanitizePrefs({ ...((current.notificationPrefs as object) ?? {}), ...incoming });
-    await db.device.update({ where: { id }, data: { notificationPrefs: { ...prefs } } });
+    // Scoped to the owner, and checked by count: a device deleted in the meantime gives 404, not an unhandled error.
+    const result = await db.device.updateMany({ where: { id, userId }, data: { notificationPrefs: { ...prefs } } });
+    if (result.count !== 1) return res.status(404).json({ success: false, error: 'Device not found' });
     return res.json({ success: true, notificationPrefs: prefs });
-  });
+  }));
 
   router.delete('/:id', async (req: Request, res: Response) => {
     const id = String(req.params.id);

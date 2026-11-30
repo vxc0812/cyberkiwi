@@ -35,8 +35,15 @@ async function recordNvdSeverity(db: PrismaClient, articleId: string): Promise<v
   const severity = match[2];
   if (!Number.isFinite(score)) return;
   // Provisional: parsed from article text, not from NVD. Consumers see severitySource "article".
+  // Only rows with no severity source (UNKNOWN), or one already set from an article, may change. An NVD value is never overwritten.
   await db.cve.updateMany({
-    where: { id, OR: [{ cvssSeverity: null }, { cvssSeverity: { not: severity } }, { cvssScore: { not: score } }] },
+    where: {
+      id,
+      AND: [
+        { severitySource: { in: ['UNKNOWN', 'ARTICLE'] } },
+        { OR: [{ cvssSeverity: null }, { cvssSeverity: { not: severity } }, { cvssScore: { not: score } }] },
+      ],
+    },
     data: { cvssScore: score, cvssSeverity: severity, severitySource: 'ARTICLE', severityUpdatedAt: new Date() },
   });
 }
