@@ -5,6 +5,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.22.2"
+  },
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
