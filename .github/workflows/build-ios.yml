@@ -1,4 +1,4 @@
-name: CyberKiwi iOS Build name: iOS Build & TestFlight Deploy TestFlight Deploy
+name: CyberKiwi iOS Build & TestFlight Deploy
 
 on:
   push:
