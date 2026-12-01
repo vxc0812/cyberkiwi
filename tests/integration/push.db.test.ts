@@ -49,10 +49,14 @@ async function device(name: string, platform: 'IOS' | 'ANDROID' | 'WEB', token: 
   });
 }
 
-/** Ingests one feed run through the real worker path, with the network stubbed out. */
+/**
+ * Ingests one feed run through the real worker path, with the network stubbed out.
+ * The test feed is operator-approved for breaking alerts, as a register-approved feed would be.
+ */
 async function ingest(feedUrl: string, category: string, items: RawFeedItem[], deps: Record<string, unknown> = {}) {
   const sourceId = await upsertSource(db, { slug: `src-${feedUrl}`, name: 'Src', category });
   const feedId = await upsertFeed(db, { sourceId, url: feedUrl, category, title: 'F' });
+  await db.feed.update({ where: { id: feedId }, data: { trustedForBreakingAlerts: true } });
   const feed = (await listActiveFeeds(db)).find((f) => f.id === feedId)!;
   const result = await ingestFeed(
     {
@@ -65,6 +69,25 @@ async function ingest(feedUrl: string, category: string, items: RawFeedItem[], d
     feed
   );
   return { feedId, result };
+}
+
+/**
+ * Links a known-exploited CVE to an article, as enrichment does after ingestion. Breaking pushes need this link.
+ * Returns the article's external id, for queueBreakingPushes.
+ */
+async function linkKnownExploited(feedId: string, titleContains: string, cveId: string): Promise<string> {
+  const article = await db.article.findFirstOrThrow({ where: { feedId, title: { contains: titleContains } } });
+  await db.cve.upsert({
+    where: { id: cveId },
+    create: { id: cveId, provider: 'test', knownExploited: true },
+    update: { knownExploited: true },
+  });
+  await db.articleCve.upsert({
+    where: { articleId_cveId: { articleId: article.id, cveId } },
+    create: { articleId: article.id, cveId, provider: 'test' },
+    update: {},
+  });
+  return article.externalId;
 }
 
 /** A sender whose result depends on the token, so one run can show every outcome. */
@@ -97,6 +120,11 @@ async function main(): Promise<void> {
   await check('ingestion: a breaking story queues one job per device that wants it, with the category filter applied', async () => {
     const { feedId, result } = await ingest(feedUrl, 'news', [breaking, routine]);
     assert.equal(result.status, 'SUCCEEDED');
+    // Ingestion queues before enrichment links CVEs, so no breaking push exists yet. This documents that ordering.
+    assert.equal(await db.pushJob.count(), 0, 'no push before a known-exploited link exists');
+    // Enrichment adds the CVE link, then the queue runs with the same eligibility rules.
+    const externalId = await linkKnownExploited(feedId, 'zero-day', 'CVE-2026-9001');
+    await queueBreakingPushes(db, { feedId, externalIds: [externalId], now: NOW });
     const jobs = await db.pushJob.findMany({ select: { deviceId: true, title: true, deepLink: true, storyId: true, category: true, status: true } });
     const targets = jobs.map((j) => j.deviceId).sort();
     assert.deepEqual(targets, [ok.id, boom.id, dead.id].sort(), 'devices with breaking on and matching category');
@@ -151,8 +179,20 @@ async function main(): Promise<void> {
     assert.equal(boomJob.attempts, 2);
   });
 
+  await check('trust: an untrusted feed queues nothing, even with a breaking title and a known-exploited link', async () => {
+    const untrusted = await ingest('https://push-news.test/rss4', 'news', [{ guid: 'bk-4', link: 'https://push-news.test/four', title: 'Actively exploited flaw in NAS firmware', isoDate: NOW.toISOString() }]);
+    await db.feed.update({ where: { id: untrusted.feedId }, data: { trustedForBreakingAlerts: false } });
+    const external = await linkKnownExploited(untrusted.feedId, 'NAS firmware', 'CVE-2026-9003');
+    const before = await db.pushJob.count();
+    const queued = await queueBreakingPushes(db, { feedId: untrusted.feedId, externalIds: [external], now: NOW });
+    assert.equal(queued, 0);
+    assert.equal(await db.pushJob.count(), before, 'no jobs for an untrusted feed');
+  });
+
   await check('providers: with no credentials, pushes are never reported as sent; they wait for a provider', async () => {
-    await ingest('https://push-news.test/rss2', 'news', [{ guid: 'bk-2', link: 'https://push-news.test/two', title: 'Emergency patch issued for Exchange', isoDate: NOW.toISOString() }]);
+    const second = await ingest('https://push-news.test/rss2', 'news', [{ guid: 'bk-2', link: 'https://push-news.test/two', title: 'Emergency patch issued for Exchange', isoDate: NOW.toISOString() }]);
+    const secondExternal = await linkKnownExploited(second.feedId, 'Emergency patch', 'CVE-2026-9002');
+    await queueBreakingPushes(db, { feedId: second.feedId, externalIds: [secondExternal], now: NOW });
     const unconfigured = createPushSender({} as NodeJS.ProcessEnv);
     const summary = await processPushJobs(db, unconfigured, { now: new Date(Date.now() + 3 * 60 * 60 * 1000), maxAttempts: 9 });
     assert.equal(summary.sent, 0);
