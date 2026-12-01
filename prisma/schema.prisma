@@ -67,6 +67,7 @@ model Feed {
 
   source   Source         @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   articles Article[]
+  trustChanges FeedTrustChange[]
   runs     IngestionRun[]
 
   @@index([active, lastAttemptAt])
@@ -475,4 +476,20 @@ model PushJob {
   device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@index([status, nextAttemptAt])
+}
+
+/// Audit trail for trustedForBreakingAlerts. Written by the operator CLI, never by a web route.
+model FeedTrustChange {
+  id         String   @id @default(uuid()) @db.Uuid
+  feedId     String   @db.Uuid
+  trusted    Boolean
+  /// The source register entry that approved the change (or that was checked when revoking).
+  registerId String
+  /// Operator name given on the command line.
+  actor      String
+  createdAt  DateTime @default(now())
+
+  feed Feed @relation(fields: [feedId], references: [id], onDelete: Cascade)
+
+  @@index([feedId, createdAt])
 }

@@ -27,7 +27,6 @@ import { NVD_MAX_ITEMS } from './adapters/nvd';
 import { adapterFor } from './catalogPolicy';
 import { enqueueChangedArticles } from '../enrichment/queue';
 import { ARTICLE_PROVIDERS } from '../enrichment/providers';
-import { queueBreakingPushes } from '../push/jobs';
 import {
   finishRun,
   listActiveFeeds,
@@ -45,18 +44,6 @@ export interface WorkerDeps {
   now?: () => Date;
   /** Queues enrichment for changed articles. Defaults to writing jobs to the database. Failures never fail the run. */
   enqueueEnrichment?: (feedId: string, externalIds: string[]) => Promise<number>;
-  /** Queues breaking-news pushes (database writes only). Failures never fail the run. */
-  queuePush?: (feedId: string, externalIds: string[]) => Promise<number>;
-}
-
-async function queuePushes(deps: WorkerDeps, feedId: string, externalIds: string[], now: Date): Promise<void> {
-  if (externalIds.length === 0) return;
-  try {
-    if (deps.queuePush) await deps.queuePush(feedId, externalIds);
-    else await queueBreakingPushes(deps.db, { feedId, externalIds, now });
-  } catch (err) {
-    console.warn(`[ingest] push not queued for feed ${feedId}:`, (err as Error).message);
-  }
 }
 
 /**
@@ -185,8 +172,8 @@ export async function ingestFeed(
       await linkUnassignedArticles(deps.db).catch((err) => {
         throw Object.assign(new Error(classifyError(err).message), { errorCode: 'STORE_ERROR' });
       });
-      // Breaking pushes need the story link, so they are queued after linking.
-      await queuePushes(deps, feed.id, write.changedExternalIds, now());
+      // Breaking alerts are not queued here. They need CVE links, which enrichment writes after this run.
+      // The enrichment worker evaluates them (see enrichment/providers.ts).
       itemsNew = write.inserted;
       itemsUpdated = write.updated;
       runStatus = runStatusFor({ fetchOk: true, itemsSeen, itemsRejected: batch.rejected.length });

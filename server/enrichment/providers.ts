@@ -10,6 +10,7 @@
 import type { PrismaClient } from '../../generated/prisma/client';
 import { extractCveIds, extractEntities, extractTechniques } from './extractors';
 import { claimDueJobs, DEFAULT_MAX_ATTEMPTS, markDone, markFailed } from './queue';
+import { queueBreakingForArticle } from '../push/jobs';
 
 export type EnrichmentProvider = (db: PrismaClient, articleId: string) => Promise<void>;
 
@@ -119,10 +120,17 @@ export interface RunSummary {
 export async function runEnrichmentBatch(
   db: PrismaClient,
   providers: Record<string, EnrichmentProvider> = localProviders,
-  options: { limit?: number; now?: Date; maxAttempts?: number } = {}
+  options: {
+    limit?: number;
+    now?: Date;
+    maxAttempts?: number;
+    /** Runs after the CVE link for an article is written. Breaking-alert queueing goes here. */
+    onCveLinked?: (db: PrismaClient, articleId: string, now: Date) => Promise<unknown>;
+  } = {}
 ): Promise<RunSummary> {
   const now = options.now ?? new Date();
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+  const onCveLinked = options.onCveLinked ?? queueBreakingForArticle;
   const jobs = await claimDueJobs(db, options.limit ?? 50, now);
   const summary: RunSummary = { claimed: jobs.length, done: 0, retried: 0, failed: 0 };
 
@@ -133,6 +141,14 @@ export async function runEnrichmentBatch(
       await provider(db, job.articleId);
       await markDone(db, job.id, now);
       summary.done++;
+      if (job.provider === PROVIDER_CVE) {
+        // The job is already done. A failure to queue breaking pushes is logged and never fails enrichment.
+        try {
+          await onCveLinked(db, job.articleId, now);
+        } catch (err) {
+          console.warn('[enrich] breaking-alert queueing failed:', (err as Error).message);
+        }
+      }
     } catch (err) {
       const outcome = await markFailed(db, job, (err as Error).message ?? 'unknown error', { now, maxAttempts });
       if (outcome === 'retry') summary.retried++;

@@ -14,7 +14,7 @@
     "build": "npm run content:check && vite build && npm run briefing:build && node scripts/build-server.mjs",
     "briefing:build": "tsx scripts/build-briefing.ts",
     "start": "node dist/server.cjs",
-    "test": "tsx tests/clustering.test.ts && tsx tests/opml.test.ts && tsx tests/readability.test.ts && tsx tests/netSafety.test.ts && tsx tests/ingestion-contract.test.ts && tsx tests/feed-policy.test.ts && tsx tests/client-api.test.ts && tsx tests/nvd-adapter.test.ts && tsx tests/load-env.test.ts && tsx tests/cybersec-blocks.test.ts && tsx tests/sanitize.test.ts && tsx tests/feed-parser.test.ts && tsx tests/external-url.test.ts && tsx tests/resource-limits.test.ts && tsx tests/network-address.test.ts && tsx tests/ai-guard.test.ts && tsx tests/cleanup.test.ts && tsx tests/ai-byok.test.ts && tsx tests/http-security.test.ts && tsx tests/enrichment-rules.test.ts && tsx tests/push-providers.test.ts && tsx tests/client-auth-keys.test.ts && tsx tests/push-rules.test.ts && tsx tests/app-links.test.ts && tsx tests/public-boundary.test.ts && tsx tests/published-content.test.ts && tsx tests/briefing-site.test.ts && tsx tests/input-safety.test.ts && tsx tests/fanout-and-logs.test.ts",
+    "test": "tsx tests/clustering.test.ts && tsx tests/opml.test.ts && tsx tests/readability.test.ts && tsx tests/netSafety.test.ts && tsx tests/ingestion-contract.test.ts && tsx tests/feed-policy.test.ts && tsx tests/client-api.test.ts && tsx tests/nvd-adapter.test.ts && tsx tests/load-env.test.ts && tsx tests/cybersec-blocks.test.ts && tsx tests/sanitize.test.ts && tsx tests/feed-parser.test.ts && tsx tests/external-url.test.ts && tsx tests/resource-limits.test.ts && tsx tests/network-address.test.ts && tsx tests/ai-guard.test.ts && tsx tests/cleanup.test.ts && tsx tests/ai-byok.test.ts && tsx tests/http-security.test.ts && tsx tests/enrichment-rules.test.ts && tsx tests/push-providers.test.ts && tsx tests/client-auth-keys.test.ts && tsx tests/push-rules.test.ts && tsx tests/app-links.test.ts && tsx tests/public-boundary.test.ts && tsx tests/published-content.test.ts && tsx tests/briefing-site.test.ts && tsx tests/input-safety.test.ts && tsx tests/fanout-and-logs.test.ts && tsx tests/feed-trust.test.ts",
     "make-icon": "node scripts/make-icon.js",
     "build:win": "npm run build && npm run make-icon && electron-builder --win",
     "publish:win": "npm run build && npm run make-icon && electron-builder --win --publish always",
@@ -45,7 +45,8 @@
     "worker:enrich": "tsx server/enrichment/run-worker.ts",
     "worker:push": "tsx server/push/run-worker.ts",
     "auth:invite": "tsx server/auth/cli.ts invite",
-    "auth:promote": "tsx server/auth/cli.ts promote"
+    "auth:promote": "tsx server/auth/cli.ts promote",
+    "feed:trust": "tsx server/feeds/trustCli.ts"
   },
   "build": {
     "appId": "com.cyberkiwi.client",

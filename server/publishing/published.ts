@@ -10,7 +10,7 @@ const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const TOPICS = new Set(['phones-apps', 'accounts-passwords', 'scams-shopping', 'school-family', 'home-devices']);
 const ACTION_STATUSES = new Set(['act-now', 'check-if-this-applies', 'no-action-needed-right-now']);
 const UPDATE_KINDS = new Set(['publication', 'update', 'correction']);
-const SOURCE_USES = new Set(['collection', 'storage', 'public-display', 'ai-processing', 'redistribution']);
+const SOURCE_USES = new Set(['collection', 'storage', 'public-display', 'ai-processing', 'redistribution', 'breaking-alerts']);
 
 export type ActionStatus = 'act-now' | 'check-if-this-applies' | 'no-action-needed-right-now';
 export type UpdateKind = 'publication' | 'update' | 'correction';

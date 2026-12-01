@@ -86,6 +86,19 @@ export async function queueBreakingPushes(
   return created;
 }
 
+/**
+ * Runs breaking-alert evaluation for one article, after enrichment has linked its CVEs. Idempotent: the same
+ * article re-evaluated inside the dedupe window adds no rows. Returns the number of new jobs.
+ */
+export async function queueBreakingForArticle(db: PrismaClient, articleId: string, now: Date = new Date()): Promise<number> {
+  const article = await db.article.findUnique({
+    where: { id: articleId },
+    select: { feedId: true, externalId: true },
+  });
+  if (!article) return 0;
+  return queueBreakingPushes(db, { feedId: article.feedId, externalIds: [article.externalId], now });
+}
+
 export interface PushRunSummary {
   claimed: number;
   sent: number;

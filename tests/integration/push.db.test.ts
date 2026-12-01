@@ -120,7 +120,7 @@ async function main(): Promise<void> {
   await check('ingestion: a breaking story queues one job per device that wants it, with the category filter applied', async () => {
     const { feedId, result } = await ingest(feedUrl, 'news', [breaking, routine]);
     assert.equal(result.status, 'SUCCEEDED');
-    // Ingestion queues before enrichment links CVEs, so no breaking push exists yet. This documents that ordering.
+    // Ingestion does not queue breaking alerts. Enrichment does, after it links the CVE (see breaking-enrichment.db.test.ts).
     assert.equal(await db.pushJob.count(), 0, 'no push before a known-exploited link exists');
     // Enrichment adds the CVE link, then the queue runs with the same eligibility rules.
     const externalId = await linkKnownExploited(feedId, 'zero-day', 'CVE-2026-9001');
@@ -199,15 +199,6 @@ async function main(): Promise<void> {
     assert.ok(summary.retried >= 1);
     const pending = await db.pushJob.findMany({ where: { status: 'PENDING', lastError: 'provider not configured' } });
     assert.ok(pending.length >= 1);
-  });
-
-  await check('isolation: a failing push queue does not fail the feed run', async () => {
-    const { result } = await ingest('https://push-news.test/rss3', 'news', [{ guid: 'bk-3', link: 'https://push-news.test/three', title: 'Out-of-band update for router firmware', isoDate: NOW.toISOString() }], {
-      queuePush: async () => { throw new Error('push store unavailable'); },
-    });
-    assert.equal(result.status, 'SUCCEEDED');
-    const run = await db.ingestionRun.findUniqueOrThrow({ where: { id: result.runId! } });
-    assert.equal(run.status, 'SUCCEEDED');
   });
 
   await db.$disconnect();
