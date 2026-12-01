@@ -14,6 +14,7 @@ import { payloadFor, type PushPayload, type PushPlatform, type PushResult, type 
 
 export const DEDUPE_WINDOW_MS = 6 * 60 * 60 * 1000;
 export const MAX_DEVICES_PER_RUN = 5000;
+export const MAX_BREAKING_STORIES_PER_RUN = 10;
 export const DEFAULT_MAX_ATTEMPTS = 5;
 
 /** One push per (kind, story, category, window, device). Repeats inside the window hit the unique key. */
@@ -32,15 +33,25 @@ export async function queueBreakingPushes(
 
   const articles = await db.article.findMany({
     where: { feedId: input.feedId, externalId: { in: [...input.externalIds] } },
-    select: { title: true, storyLink: { select: { storyId: true } }, feed: { select: { category: true } } },
+    select: {
+      title: true,
+      storyLink: { select: { storyId: true } },
+      feed: { select: { category: true } },
+      cves: { select: { cve: { select: { knownExploited: true } } } },
+    },
   });
   const targets = new Map<string, { storyId: string; category: string }>();
   for (const a of articles) {
+    // A title phrase alone is not enough: anyone who controls a feed title could trigger a fan-out.
+    // The article must also link to a CVE on the known-exploited list.
     if (!a.storyLink || !isBreakingTitle(a.title)) continue;
+    if (!a.cves.some((link) => link.cve.knownExploited)) continue;
     const category = a.feed.category;
     targets.set(`${a.storyLink.storyId}|${category}`, { storyId: a.storyLink.storyId, category });
   }
   if (targets.size === 0) return 0;
+  // Defense in depth: one run never fans out to more than this many stories.
+  const capped = [...targets.values()].slice(0, MAX_BREAKING_STORIES_PER_RUN);
 
   const devices = await db.device.findMany({
     where: { revokedAt: null },
@@ -50,7 +61,7 @@ export async function queueBreakingPushes(
   });
 
   let created = 0;
-  for (const { storyId, category } of targets.values()) {
+  for (const { storyId, category } of capped) {
     const payload = payloadFor('breaking', storyId);
     const rows = devices
       .filter((d) => wantsBreaking(d.notificationPrefs, category))

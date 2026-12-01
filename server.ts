@@ -28,6 +28,7 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { URL } from 'url';
 import { createHash } from 'crypto';
 import { createRawReadApiBoundary } from './server/api/rawReadBoundary';
+import { redactUrlForLog } from './server/http/logRedact';
 import { getPrisma } from './server/db/client';
 import { validateOutboundUrl, safeFetchText } from './server/netSafety';
 
@@ -328,7 +329,7 @@ const handleRssRequest = async (req: Request, res: ExpressResponse) => {
         // Validate each URL
         const validation = validateOutboundUrl(url);
         if (!validation.valid) {
-          console.warn(`[RSS] Invalid URL rejected: ${url} (${validation.error})`);
+          console.warn(`[RSS] Invalid URL rejected: ${redactUrlForLog(url)} (${validation.error})`);
           return;
         }
 
@@ -383,7 +384,7 @@ const handleRssRequest = async (req: Request, res: ExpressResponse) => {
           feedCache.set(url, { timestamp: Date.now(), data: parsedItems });
           allItems.push(...parsedItems);
         } catch (err: any) {
-          console.warn(`[RSS Parser] Error fetching ${url}:`, err?.message);
+          console.warn(`[RSS Parser] Error fetching ${redactUrlForLog(url)}:`, err?.message);
         }
     });
 

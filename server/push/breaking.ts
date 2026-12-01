@@ -2,8 +2,9 @@
  * Which new articles are breaking news, and which devices want them.
  *
  * Breaking is decided from the article title at ingestion time, using phrases that signal active risk. Only
- * new or changed articles are checked, so a re-run of the same feed never re-notifies. This is a title rule,
- * not a CVSS or KEV lookup. It is a precise but deliberately small list.
+ * new or changed articles are checked, so a re-run of the same feed never re-notifies. The title is only the
+ * first test. Queueing also requires a link to a known-exploited CVE (see queueBreakingPushes), because a title
+ * alone is text that any feed publisher controls. The phrase list is deliberately small.
  */
 const BREAKING = /\b(?:zero[- ]day|actively exploited|exploited in the wild|under active attack|emergency patch|out-of-band (?:patch|update)|critical (?:vulnerability|flaw|rce))\b/i;
 
