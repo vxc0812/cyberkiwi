@@ -15,12 +15,15 @@ async function check(name: string, fn: () => void | Promise<void>): Promise<void
 
 const BREAKING_TITLE = 'Zero-day flaw in router firmware';
 
-/** One article per story. kev controls whether the article links to a known-exploited CVE. */
-function articles(count: number, opts: { kev: boolean; title?: string }) {
+/**
+ * One article per story. kev controls whether the article links to a known-exploited CVE.
+ * trusted controls whether its feed is operator-approved for breaking alerts (default true for the fixtures).
+ */
+function articles(count: number, opts: { kev: boolean; title?: string; trusted?: boolean }) {
   return Array.from({ length: count }, (_, i) => ({
     title: opts.title ?? BREAKING_TITLE,
     storyLink: { storyId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}` },
-    feed: { category: 'phones' },
+    feed: { category: 'phones', trustedForBreakingAlerts: opts.trusted ?? true },
     cves: opts.kev ? [{ cve: { knownExploited: true } }] : [{ cve: { knownExploited: false } }],
   }));
 }
@@ -60,6 +63,18 @@ async function main(): Promise<void> {
     const queued = await queueBreakingPushes(db, { feedId: 'f', externalIds });
     assert.equal(queued, 3);
     assert.deepEqual(db.created.map((r: any) => r.deviceId).sort(), ['device-0', 'device-1', 'device-2']);
+  });
+
+  await check('feed-controlled KEV text from an untrusted feed queues nothing', async () => {
+    // The feed's own text supplies the phrase and the CVE mention, but the feed is not operator-approved.
+    const db = stubDb(articles(3, { kev: true, trusted: false }), 4);
+    assert.equal(await queueBreakingPushes(db, { feedId: 'f', externalIds }), 0);
+    assert.equal(db.created.length, 0);
+  });
+
+  await check('an approved trusted feed with a breaking title and KEV link can queue', async () => {
+    const db = stubDb(articles(1, { kev: true, trusted: true }), 2);
+    assert.equal(await queueBreakingPushes(db, { feedId: 'f', externalIds }), 2);
   });
 
   await check('a title without a breaking phrase never queues, even with a KEV link', async () => {

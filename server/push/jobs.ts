@@ -36,14 +36,17 @@ export async function queueBreakingPushes(
     select: {
       title: true,
       storyLink: { select: { storyId: true } },
-      feed: { select: { category: true } },
+      feed: { select: { category: true, trustedForBreakingAlerts: true } },
       cves: { select: { cve: { select: { knownExploited: true } } } },
     },
   });
   const targets = new Map<string, { storyId: string; category: string }>();
   for (const a of articles) {
-    // A title phrase alone is not enough: anyone who controls a feed title could trigger a fan-out.
-    // The article must also link to a CVE on the known-exploited list.
+    // Three conditions, all required. Feed text can satisfy none of them on its own:
+    //  1. the feed is operator-approved (default false), since its CVE links come from its own text;
+    //  2. the title carries a breaking phrase;
+    //  3. the article links to a CVE on the known-exploited list.
+    if (!a.feed.trustedForBreakingAlerts) continue;
     if (!a.storyLink || !isBreakingTitle(a.title)) continue;
     if (!a.cves.some((link) => link.cve.knownExploited)) continue;
     const category = a.feed.category;

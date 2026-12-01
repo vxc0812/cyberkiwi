@@ -47,6 +47,8 @@ model Feed {
   category             String
   language             String  @default("en")
   active               Boolean @default(true)
+  /// Operator-approved feed whose items may trigger breaking alerts. Feed text alone never establishes this.
+  trustedForBreakingAlerts Boolean @default(false)
   /// Why the feed is intentionally inactive (catalog decision). Null for active feeds.
   disabledReason       String?
   fetchIntervalMinutes Int     @default(15)
