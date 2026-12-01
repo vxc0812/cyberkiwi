@@ -6,11 +6,11 @@ const path = require('node:path');
 const { createAutoStart } = require('../electron/autostart.cjs');
 
 function fixture(t, overrides = {}) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'radarrss-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberkiwi-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const app = { isPackaged: true, getPath: () => home, getAppPath: () => '/source/Radar RSS' };
-  const env = { XDG_CONFIG_HOME: path.join(home, 'custom-config'), APPIMAGE: '/apps/Radar RSS.AppImage' };
-  const settings = { platform: 'linux', execPath: '/usr/bin/radar-rss', env, ...overrides };
+  const app = { isPackaged: true, getPath: () => home, getAppPath: () => '/source/CyberKiwi' };
+  const env = { XDG_CONFIG_HOME: path.join(home, 'custom-config'), APPIMAGE: '/apps/CyberKiwi.AppImage' };
+  const settings = { platform: 'linux', execPath: '/usr/bin/cyberkiwi', env, ...overrides };
   return { app, env, home, settings, file: path.join(env.XDG_CONFIG_HOME, 'autostart/com.cyberkiwi.client.desktop') };
 }
 
@@ -20,7 +20,7 @@ test('Linux AppImage autostart uses its permanent path and can be disabled', (t)
   assert.equal(auto.get(), false);
   assert.equal(auto.set(true), true);
   const entry = fs.readFileSync(f.file, 'utf8');
-  assert.match(entry, /^Exec="\/apps\/Radar RSS.AppImage"$/m);
+  assert.match(entry, /^Exec="\/apps\/CyberKiwi.AppImage"$/m);
   assert.doesNotMatch(entry, /--hidden/);
   fs.appendFileSync(f.file, 'Hidden=true\n');
   assert.equal(auto.get(), false);
@@ -33,10 +33,10 @@ test('Linux .deb and development launches use the correct executable arguments',
   delete f.env.APPIMAGE;
   const auto = createAutoStart(f.app, f.settings);
   auto.set(true);
-  assert.match(fs.readFileSync(f.file, 'utf8'), /^Exec="\/usr\/bin\/radar-rss"$/m);
+  assert.match(fs.readFileSync(f.file, 'utf8'), /^Exec="\/usr\/bin\/cyberkiwi"$/m);
   f.app.isPackaged = false;
   auto.set(true);
-  assert.match(fs.readFileSync(f.file, 'utf8'), /^Exec="\/usr\/bin\/radar-rss" "\/source\/Radar RSS"$/m);
+  assert.match(fs.readFileSync(f.file, 'utf8'), /^Exec="\/usr\/bin\/cyberkiwi" "\/source\/CyberKiwi"$/m);
 });
 
 test('Linux autostart escapes desktop field codes and rejects line injection', (t) => {

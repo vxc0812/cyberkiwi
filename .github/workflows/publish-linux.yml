@@ -52,7 +52,7 @@ jobs:
           Primeira versão desktop para Linux x64 (Intel/AMD), com os mesmos recursos de leitura RSS, curadoria com Gemini e organização de notícias do aplicativo desktop.
 
           - **AppImage:** versão portátil. Marque o arquivo como executável e abra. Suporta atualização automática em pastas graváveis.
-          - **.deb:** pacote para Debian e Ubuntu. Instale com `sudo apt install ./radar-rss-*.deb`.
+          - **.deb:** pacote para Debian e Ubuntu. Instale com `sudo apt install ./cyberkiwi-client-*.deb`.
           - Inicialização automática via XDG, ícones Linux e bandeja opcional.
           - Compilação, testes de autostart, TypeScript e abertura do app empacotado validados no Ubuntu 22.04.
 

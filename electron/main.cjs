@@ -12,7 +12,7 @@ const dotenv = require('dotenv');
 // Set Application User Model ID and Name for Windows notifications and taskbar
 app.setName('CyberKiwi');
 if (process.platform === 'win32') app.setAppUserModelId('com.cyberkiwi.client');
-if (process.platform === 'linux') app.setDesktopName('radar-rss.desktop');
+if (process.platform === 'linux') app.setDesktopName('cyberkiwi.desktop');
 const { createAutoStart } = require('./autostart.cjs');
 const autoStart = createAutoStart(app);
 const { normalizeExternalUrl } = require('./externalUrl.cjs');
@@ -173,10 +173,10 @@ function debugLog(...args) {
       if (!fs.existsSync(userData)) {
         fs.mkdirSync(userData, { recursive: true });
       }
-      fs.appendFileSync(path.join(userData, 'radar-debug.log'), msg);
+      fs.appendFileSync(path.join(userData, 'cyberkiwi-debug.log'), msg);
     } catch (_) {}
     try {
-      fs.appendFileSync(path.join(app.getAppPath(), 'radar-debug.log'), msg);
+      fs.appendFileSync(path.join(app.getAppPath(), 'cyberkiwi-debug.log'), msg);
     } catch (_) {}
   } catch (_) {}
 }
