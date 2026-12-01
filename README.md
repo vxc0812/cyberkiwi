@@ -51,8 +51,10 @@ Use `.env` for shared defaults and `.env.local` for git-ignored local overrides.
 | `npm run lint` | Type check (`tsc --noEmit`). |
 | `npm test` | Unit tests for clustering, feeds, API contracts, environment loading and category migration. |
 | `npm run build` | Production web build and server bundle. |
+| `npm run build:workers` | Bundle ingestion, enrichment and push workers for Railway. |
 | `npm run start` | Run the built server (production mode). |
 | `npm run worker:once` | Fetch one due-feed ingestion cycle. |
+| `npm run worker:ingest:once` / `worker:enrich:once` | Run the bundled Railway cron workers once. |
 | `npm run worker:ingest` | Run the ingestion scheduler continuously. |
 | `npm run catalog:check` | Check catalog URLs without writing to the database. |
 | `npm run desktop` | Build and launch the Electron app. |
@@ -62,6 +64,8 @@ Use `.env` for shared defaults and `.env.local` for git-ignored local overrides.
 | `npx cap sync ios` | Sync web assets to iOS. Open with `npx cap open ios`. |
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for platform details.
+
+See [docs/railway.md](docs/railway.md) for the production API and worker service setup. The web server does not start ingestion or enrichment automatically; Railway must run those workers as separate services.
 
 ## Security
 
