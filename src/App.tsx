@@ -173,6 +173,7 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [headlineRewrites, setHeadlineRewrites] = useState<Record<string, string>>({});
   const [isRewritingHeadlines, setIsRewritingHeadlines] = useState(false);
+  const autoHeadlineBatchRef = useRef<string>('');
 
   const addToast = useCallback((toastData: {
     title: string;
@@ -976,27 +977,21 @@ export default function App() {
     return clusterNewsItems(list, settings.deduplication).map(decorateStory);
   }, [allNewsItems, feeds, debouncedSearchQuery, showArchiveOnly, archivedArticleIds, settings.deduplication, serverStories, apiClient, blockStories, user, decorateStory]);
 
-  const handleRewriteHeadlines = async () => {
-    if (!user) {
-      setIsAuthOpen(true);
-      return;
-    }
-    const candidates = allNewsItems
-      .filter((item) => item.title.trim().length > 0)
-      .slice(0, 12);
-    if (candidates.length === 0) return;
-
+  const requestHeadlineRewrites = useCallback(async (candidates: NewsItem[], showToast: boolean) => {
+    if (!user || candidates.length === 0) return;
     setIsRewritingHeadlines(true);
     try {
       const result = await rewriteHeadlinesWithAi(candidates.map(({ id, sourceName, title }) => ({ id, sourceName, title })));
       if (result.success && result.rewrites) {
         setHeadlineRewrites((previous) => ({ ...previous, ...result.rewrites }));
-        addToast({
-          title: 'Headlines polished',
-          message: `${Object.keys(result.rewrites).length} headlines updated for display.`,
-          type: 'success',
-        });
-      } else {
+        if (showToast) {
+          addToast({
+            title: 'Headlines polished',
+            message: `${Object.keys(result.rewrites).length} headlines updated for display.`,
+            type: 'success',
+          });
+        }
+      } else if (showToast) {
         addToast({
           title: 'Headline polishing unavailable',
           message: result.error || 'The headlines could not be polished right now.',
@@ -1006,7 +1001,36 @@ export default function App() {
     } finally {
       setIsRewritingHeadlines(false);
     }
+  }, [addToast, user]);
+
+  const handleRewriteHeadlines = async () => {
+    if (!user) {
+      setIsAuthOpen(true);
+      return;
+    }
+    const candidates = allNewsItems
+      .filter((item) => item.title.trim().length > 0)
+      .slice(0, 12);
+    await requestHeadlineRewrites(candidates, true);
   };
+
+  // Automatically polish the first visible headline batch after a successful load. The batch
+  // signature prevents refreshes with the same stories from spending another model request.
+  useEffect(() => {
+    if (!user) {
+      autoHeadlineBatchRef.current = '';
+      return;
+    }
+    if (isRefreshing || isRewritingHeadlines || allNewsItems.length === 0 || (apiClient && apiStatus.state !== 'ok')) return;
+
+    const batch = allNewsItems.slice(0, 12);
+    const signature = batch.map((item) => item.id).join('|');
+    if (!signature || signature === autoHeadlineBatchRef.current) return;
+    autoHeadlineBatchRef.current = signature;
+
+    const candidates = batch.filter((item) => item.title.trim().length > 0 && !headlineRewrites[item.id]);
+    if (candidates.length > 0) void requestHeadlineRewrites(candidates, false);
+  }, [allNewsItems, apiClient, apiStatus.state, headlineRewrites, isRefreshing, isRewritingHeadlines, requestHeadlineRewrites, user]);
 
   // Generate AI Summary for Block
   const handleGenerateAISummaryForBlock = async (block: DynamicBlock) => {
