@@ -26,7 +26,7 @@ The Express server is the practitioner application's backend. Its SPA fallback a
 `scripts/check-briefing-exposure.mjs` checks both sides:
 
 - **Static output:** the briefing has no references to `/api/`, no scripts, and a noindex 404 page. Unknown slugs and the raw story routes return 404.
-- **Express bundle (production):** `/api/v1/stories`, `/api/v1/stories/:id`, and `/api/v1/articles` return JSON 404. The enrichment stats route requires an admin session.
+- **Express bundle (production):** `/api/v1/public/headlines` may serve the bounded anonymous headline list used by the dashboard; `/api/v1/stories`, `/api/v1/stories/:id`, and `/api/v1/articles` remain private. The enrichment stats route requires an admin session.
 
 CI runs this check after the build. See `.github/workflows/briefing.yml`.
 

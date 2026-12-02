@@ -31,6 +31,23 @@ export interface SourceRef {
   category: string;
 }
 
+/** Minimal anonymous headline payload. Story details and enrichment stay behind the session boundary. */
+export interface PublicHeadline {
+  id: string;
+  title: string;
+  url: string;
+  publishedAt: string | null;
+  sourceName: string;
+  sourceCategory: string;
+}
+
+export interface PublicHeadlinesPage {
+  success: true;
+  items: PublicHeadline[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
 /** A CVE linked to an article, with where its severity came from. */
 export interface CveRef {
   id: string;

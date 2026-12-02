@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import express from 'express';
 import type { Server } from 'node:http';
-import { createRawReadApiBoundary, rawReadApiConfig } from '../server/api/rawReadBoundary';
+import { createRawReadApiBoundary, isPublicBriefingRequest, rawReadApiConfig } from '../server/api/rawReadBoundary';
 import { PRINCIPAL_LOCAL } from '../server/auth/middleware';
 import { createEnrichmentStatsRouter } from '../server/enrichment/stats';
 
@@ -60,7 +60,39 @@ async function main(): Promise<void> {
     }
   });
 
-  await check('enabled raw reads require a signed-in principal', async () => {
+  await check('anonymous access is limited to the headline page', () => {
+    const request = (path: string, query: Record<string, unknown> = {}) => ({ method: 'GET', path, query } as any);
+    assert.equal(isPublicBriefingRequest(request('/public/headlines')), true);
+    assert.equal(isPublicBriefingRequest(request('/public/headlines', { limit: '20' })), true);
+    assert.equal(isPublicBriefingRequest(request('/public/headlines', { category: 'news' })), false);
+    assert.equal(isPublicBriefingRequest(request('/stories')), false);
+    assert.equal(isPublicBriefingRequest(request('/stories/123')), false);
+  });
+
+  await check('anonymous headline reads are public but bounded', async () => {
+    const app = express();
+    app.use('/api/v1', createRawReadApiBoundary({ article: { findMany: async () => [] } } as any, {
+      NODE_ENV: 'production',
+      PUBLIC_BRIEFING_DEPLOYMENT: 'false',
+      ENABLE_RAW_READ_API: 'true',
+    }));
+    const server: Server = await new Promise((resolve) => {
+      const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    });
+    try {
+      const { port } = server.address() as { port: number };
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/public/headlines?limit=20`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'public, max-age=30, stale-while-revalidate=30');
+      assert.deepEqual(await response.json(), { success: true, items: [], nextCursor: null, hasMore: false });
+      const filtered = await fetch(`http://127.0.0.1:${port}/api/v1/public/headlines?category=news`);
+      assert.equal(filtered.status, 401);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  await check('private routes still require a signed-in principal', async () => {
     const app = express();
     app.use('/api/v1', createRawReadApiBoundary({} as any, {
       NODE_ENV: 'production',

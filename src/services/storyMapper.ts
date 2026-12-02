@@ -5,7 +5,7 @@
  * Mapping keeps the same shape the UI already uses: the lead article's id as the story id, one
  * entry per source in uniqueSources, and isCluster when more than one article is present.
  */
-import type { ArticleRef, StoryItem } from '../../server/api/types';
+import type { ArticleRef, PublicHeadline, StoryItem } from '../../server/api/types';
 import type { ClusterSource, NewsItem, NewsStory } from '../types';
 
 export function articleToNewsItem(a: ArticleRef): NewsItem {
@@ -67,6 +67,36 @@ export function storyToNewsStory(story: StoryItem): NewsStory {
     throw new Error(`Story ${story.id} has no articles`);
   }
   return buildStory(`story-${story.id}`, story.title, items, story.articleCount > 1);
+}
+
+export function publicHeadlineToNewsStory(headline: PublicHeadline): NewsStory {
+  const item: NewsItem = {
+    id: headline.id,
+    title: headline.title,
+    link: headline.url,
+    contentSnippet: '',
+    pubDate: headline.publishedAt ?? new Date().toISOString(),
+    timestamp: Date.parse(headline.publishedAt ?? '') || Date.now(),
+    sourceId: headline.id,
+    sourceName: headline.sourceName,
+    sourceCategory: headline.sourceCategory,
+  };
+  return {
+    ...item,
+    articles: [item],
+    sourcesCount: 1,
+    uniqueSources: [{
+      sourceName: item.sourceName,
+      sourceId: item.sourceId,
+      link: item.link,
+      title: item.title,
+      timestamp: item.timestamp,
+      pubDate: item.pubDate,
+      contentSnippet: '',
+    }],
+    isCluster: false,
+    clusterId: `public-${item.id}`,
+  };
 }
 
 /**

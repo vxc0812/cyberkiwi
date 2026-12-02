@@ -11,6 +11,7 @@ import { Router, type Request, type Response } from 'express';
 import { createHash, timingSafeEqual } from 'crypto';
 import type { PrismaClient } from '../../generated/prisma/client';
 import { nextAttemptDelayMinutes } from '../ingestion/contract';
+import { principalOf } from '../auth/middleware';
 import {
   PAGE_LIMITS,
   type ApiErrorCode,
@@ -19,6 +20,7 @@ import {
   type ArticlesPage,
   type FeedHealthItem,
   type FeedHealthPage,
+  type PublicHeadlinesPage,
   type SourceRef,
   type StoriesPage,
   type StoryDetail,
@@ -408,10 +410,16 @@ export function createReadApi(db: PrismaClient, options: ReadApiOptions = {}): R
   const router = Router();
 
   router.use((req, res, next) => {
-    // Operator data and its auth errors are never cached (report F29). Public reads may be briefly cached.
+    // Operator data and its auth errors are never cached. Anonymous headline pages may be briefly cached;
+    // authenticated reads remain private to the signed-in user.
+    const isAnonymousBriefing = req.path === '/public/headlines' && !principalOf(res);
     res.setHeader(
       'Cache-Control',
-      req.path.startsWith('/ingestion') ? 'no-store' : 'private, max-age=30, stale-while-revalidate=30'
+      req.path.startsWith('/ingestion')
+        ? 'no-store'
+        : isAnonymousBriefing
+          ? 'public, max-age=30, stale-while-revalidate=30'
+          : 'private, max-age=30, stale-while-revalidate=30'
     );
     res.setHeader('Vary', 'Origin, Cookie, Authorization');
     next();
@@ -437,6 +445,48 @@ export function createReadApi(db: PrismaClient, options: ReadApiOptions = {}): R
   // GET /stories?limit=&cursor=&category=&feedId=&keyword=  (story-first, newest first)
   // With filters, a story is included when any member article matches, and only matching
   // articles are returned in it.
+  router.get('/public/headlines', async (req: Request, res: Response) => {
+    const limit = parseLimit(req.query.limit);
+    if (!limit.ok) return sendError(res, 'invalid_limit');
+    try {
+      const rows = await db.article.findMany({
+        where: articleWhere({ keywords: [] }) as any,
+        orderBy: [{ sortAt: 'desc' }, { id: 'desc' }],
+        take: limit.value + 1,
+        select: {
+          id: true,
+          title: true,
+          url: true,
+          publishedAt: true,
+          sortAt: true,
+          feed: {
+            select: {
+              category: true,
+              source: { select: { name: true } },
+            },
+          },
+        },
+      });
+      const page = pageOf(rows, limit.value);
+      const body: PublicHeadlinesPage = {
+        success: true,
+        items: page.items.map((article) => ({
+          id: article.id,
+          title: article.title,
+          url: article.url,
+          publishedAt: iso(article.publishedAt),
+          sourceName: article.feed.source.name,
+          sourceCategory: article.feed.category,
+        })),
+        nextCursor: page.nextCursor,
+        hasMore: page.hasMore,
+      };
+      res.json(body);
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
   router.get('/stories', async (req: Request, res: Response) => {
     const limit = parseLimit(req.query.limit);
     if (!limit.ok) return sendError(res, 'invalid_limit');

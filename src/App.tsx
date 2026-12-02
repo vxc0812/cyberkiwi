@@ -15,7 +15,7 @@ import { CYBERSEC_DEFAULT_FEEDS } from './data/cybersecFeeds';
 import { CYBERSEC_DEFAULT_BLOCKS, migrateCybersecBlocks } from './data/cybersecBlocks';
 import { DynamicBlock, NewsItem, NewsStory, RssFeed, AppSettings, BlockLayout, ToastItem } from './types';
 import { CyberkiwiApiError, createCyberkiwiApiClient, configuredApiBaseUrl, describeApiError, storyQueryForBlock, type CyberkiwiApiClient } from './services/cyberkiwiApi';
-import { storyToNewsStory, groupItemsByStory, mergeArticles, articleToNewsItem } from './services/storyMapper';
+import { storyToNewsStory, publicHeadlineToNewsStory, groupItemsByStory, mergeArticles, articleToNewsItem } from './services/storyMapper';
 import { subscribeStoryLinks } from './services/deepLinkRuntime';
 import type { FeedHealthItem } from '../server/api/types';
 import { emptyStateFor } from './services/emptyState';
@@ -465,23 +465,35 @@ export default function App() {
 
   // --- CyberKiwi server stories (when VITE_CYBERKIWI_API_BASE_URL is configured) ---
   const fetchStoriesFromServer = useCallback(async () => {
-    if (!apiClient || !user) {
+    if (!apiClient) {
       setApiStatus({ state: 'idle' });
       return;
     }
     setIsRefreshing(true);
     setApiStatus({ state: 'loading' });
     try {
-      const page = await apiClient.listStories({ limit: STORY_PAGE_SIZE });
-      const stories = page.items.filter((s) => s.articles.length > 0).map(storyToNewsStory);
+      let stories: NewsStory[];
+      let nextCursor: string | null = null;
+      let hasMore = false;
+      if (user) {
+        const page = await apiClient.listStories({ limit: STORY_PAGE_SIZE });
+        stories = page.items.filter((s) => s.articles.length > 0).map(storyToNewsStory);
+        nextCursor = page.nextCursor;
+        hasMore = page.hasMore;
+      } else {
+        const page = await apiClient.listPublicHeadlines(20);
+        stories = page.items.map(publicHeadlineToNewsStory);
+      }
       setServerStories(stories);
-      setStoriesCursor(page.nextCursor);
-      setStoriesHasMore(page.hasMore);
+      setStoriesCursor(nextCursor);
+      setStoriesHasMore(hasMore);
       applyIncomingItems(stories.flatMap((s) => s.articles));
       setLastUpdated(new Date());
       setApiStatus({ state: 'ok' });
-      void loadBlockStories();
-      void loadSourceHealth();
+      if (user) {
+        void loadBlockStories();
+        void loadSourceHealth();
+      }
     } catch (err) {
       // Keep the cached articles already on screen: this is the stale-cache path.
       const code = err instanceof CyberkiwiApiError ? err.code : 'unknown';
@@ -491,7 +503,7 @@ export default function App() {
     } finally {
       setIsRefreshing(false);
     }
-  }, [apiClient, applyIncomingItems, addToast, user]);
+  }, [apiClient, applyIncomingItems, addToast, loadBlockStories, loadSourceHealth, user]);
 
   const loadMoreStories = useCallback(async () => {
     if (!apiClient || !storiesHasMore || !storiesCursor) return;
@@ -880,11 +892,14 @@ export default function App() {
   const getBlockNewsItems = useCallback((block: DynamicBlock): NewsItem[] => {
     // Server mode: the block shows the stories its own query returned. Archive and search still apply.
     if (apiClient && serverStories !== null) {
-      const stories = blockStories[block.id] ?? [];
+      const stories = user
+        ? blockStories[block.id] ?? []
+        : serverStories;
       const q = debouncedSearchQuery.trim().toLowerCase();
       const articles = stories
         .flatMap((s) => s.articles)
         .filter((it) => (showArchiveOnly ? archivedArticleIds.has(it.id) : !archivedArticleIds.has(it.id)))
+        .filter((it) => user || !block.categoryFilter || it.sourceCategory === block.categoryFilter)
         .filter((it) => !q || it.title.toLowerCase().includes(q) || it.sourceName.toLowerCase().includes(q));
       return groupItemsByStory(articles, stories);
     }
@@ -947,7 +962,7 @@ export default function App() {
     // Otherwise (no server, or before the first successful load) cluster on the client as before.
     if (serverStories) return groupItemsByStory(list, serverStories);
     return clusterNewsItems(list, settings.deduplication);
-  }, [allNewsItems, feeds, debouncedSearchQuery, showArchiveOnly, archivedArticleIds, settings.deduplication, serverStories, apiClient, blockStories]);
+  }, [allNewsItems, feeds, debouncedSearchQuery, showArchiveOnly, archivedArticleIds, settings.deduplication, serverStories, apiClient, blockStories, user]);
 
   // Generate AI Summary for Block
   const handleGenerateAISummaryForBlock = async (block: DynamicBlock) => {
@@ -1272,16 +1287,22 @@ export default function App() {
       }).format(lastUpdated)
     : null;
   const displayedStoryCount = apiClient && serverStories ? serverStories.length : allNewsItems.length;
-  const serverRequiresAuth = Boolean(apiClient && (!user || apiStatus.code === 'unauthorized'));
+  const publicMode = Boolean(apiClient && !user);
+  const publicHeadlinesAvailable = Boolean(publicMode && serverStories !== null);
+  const serverRequiresAuth = Boolean(apiClient && apiStatus.code === 'unauthorized' && !serverStories);
   const isBriefingView = selectedCategory === 'all';
   const primaryBlockIds = ['sec-news', 'breaking-vulns', 'privacy', 'cloud-security'];
+  const publicHeadlinesBlock = blocks.find((block) => block.id === 'sec-news')
+    ?? CYBERSEC_DEFAULT_BLOCKS.find((block) => block.id === 'sec-news');
   const primaryBlocks = isBriefingView
-    ? primaryBlockIds
+    ? publicHeadlinesAvailable && publicHeadlinesBlock
+      ? [publicHeadlinesBlock]
+      : primaryBlockIds
         .map((id) => visibleBlocks.find((block) => block.id === id))
         .filter((block): block is DynamicBlock => Boolean(block))
     : visibleBlocks;
   const secondaryBlocks = isBriefingView
-    ? visibleBlocks.filter((block) => !primaryBlockIds.includes(block.id))
+    ? publicHeadlinesAvailable ? [] : visibleBlocks.filter((block) => !primaryBlockIds.includes(block.id))
     : [];
 
   const renderBlock = (block: DynamicBlock) => {
@@ -1294,26 +1315,34 @@ export default function App() {
         emptyKey={emptyKeyForBlock(block)}
         isLoading={isRefreshing}
         onRefreshBlock={fetchAllFeeds}
-        onSelectArticle={handleSelectArticle}
-        onToggleBookmark={toggleBookmark}
+        onSelectArticle={publicHeadlinesAvailable ? () => setIsAuthOpen(true) : handleSelectArticle}
+        onToggleBookmark={publicHeadlinesAvailable ? () => setIsAuthOpen(true) : toggleBookmark}
         onEditBlock={() => {
+          if (publicMode) {
+            setIsAuthOpen(true);
+            return;
+          }
           setEditingBlock(block);
           setIsCreateBlockOpen(true);
         }}
-        onDeleteBlock={() => handleDeleteBlock(block.id)}
-        onUpdateBlockLayout={(layout) => handleUpdateBlockLayout(block.id, layout)}
-        onGenerateAISummary={() => handleGenerateAISummaryForBlock(block)}
+        onDeleteBlock={() => publicMode ? setIsAuthOpen(true) : handleDeleteBlock(block.id)}
+        onUpdateBlockLayout={(layout) => publicMode ? setIsAuthOpen(true) : handleUpdateBlockLayout(block.id, layout)}
+        onGenerateAISummary={() => publicMode ? setIsAuthOpen(true) : handleGenerateAISummaryForBlock(block)}
         isGeneratingAI={generatingAiBlockId === block.id}
         theme={settings.theme}
         accentColor={settings.accentColor}
         bookmarkedIds={bookmarkedIds}
         archivedIds={archivedArticleIds}
-        onToggleArchive={handleToggleArchiveItem}
+        onToggleArchive={publicHeadlinesAvailable ? () => setIsAuthOpen(true) : handleToggleArchiveItem}
         onOpenCreateBlock={() => {
+          if (publicMode) {
+            setIsAuthOpen(true);
+            return;
+          }
           setEditingBlock(null);
           setIsCreateBlockOpen(true);
         }}
-        onOpenManageFeeds={() => setIsManageFeedsOpen(true)}
+        onOpenManageFeeds={() => publicMode ? setIsAuthOpen(true) : setIsManageFeedsOpen(true)}
         language={settings.language}
       />
     );
@@ -1337,17 +1366,25 @@ export default function App() {
         lastUpdated={lastUpdated}
         autoRefreshSec={settings.globalRefreshSec}
         onOpenCreateBlock={() => {
+          if (publicMode) {
+            setIsAuthOpen(true);
+            return;
+          }
           setEditingBlock(null);
           setIsCreateBlockOpen(true);
         }}
-        onOpenManageFeeds={() => setIsManageFeedsOpen(true)}
-        onOpenGlobalFeeds={() => setIsGlobalFeedsOpen(true)}
-        onOpenAICurator={() => setIsAICuratorOpen(true)}
-        onOpenAIChat={() => setIsAIChatOpen(true)}
+        onOpenManageFeeds={() => publicMode ? setIsAuthOpen(true) : setIsManageFeedsOpen(true)}
+        onOpenGlobalFeeds={() => publicMode ? setIsAuthOpen(true) : setIsGlobalFeedsOpen(true)}
+        onOpenAICurator={() => publicMode ? setIsAuthOpen(true) : setIsAICuratorOpen(true)}
+        onOpenAIChat={() => publicMode ? setIsAuthOpen(true) : setIsAIChatOpen(true)}
         onOpenAuth={() => setIsAuthOpen(true)}
         isSignedIn={Boolean(user)}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onToggleBookmarks={() => {
+          if (publicMode) {
+            setIsAuthOpen(true);
+            return;
+          }
           setShowBookmarksOnly(!showBookmarksOnly);
           setShowArchiveOnly(false);
           if (!showBookmarksOnly) setSelectedCategory('saved');
@@ -1356,6 +1393,10 @@ export default function App() {
         showBookmarksOnly={showBookmarksOnly}
         bookmarkCount={bookmarkedArticles.length}
         onToggleArchive={() => {
+          if (publicMode) {
+            setIsAuthOpen(true);
+            return;
+          }
           setShowArchiveOnly(!showArchiveOnly);
           setShowBookmarksOnly(false);
         }}
@@ -1374,7 +1415,7 @@ export default function App() {
       {/* Breaking News Ticker Bar */}
       <TickerBar
         items={allNewsItems}
-        onSelectArticle={handleSelectArticle}
+        onSelectArticle={publicHeadlinesAvailable ? () => setIsAuthOpen(true) : handleSelectArticle}
         theme={settings.theme}
         accentColor={settings.accentColor}
         language={settings.language}

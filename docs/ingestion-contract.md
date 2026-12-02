@@ -75,6 +75,7 @@ Mounted at `/api/v1` by `server/api/readApi.ts`. The public types are in `server
 
 | Method and path | Returns |
 |---|---|
+| `GET /api/v1/public/headlines?limit=` | Anonymous, bounded headline list with title, source, date and original URL only. Filters and story details remain authenticated. |
 | `GET /api/v1/stories?limit=&cursor=&category=&feedId=&keyword=` | Stories, newest first. Each has its sources, article references, counts, and `matchedArticleCount` |
 | `GET /api/v1/stories/:id` | One story with its articles (up to 100) |
 | `GET /api/v1/articles?limit=&cursor=&category=&feedId=&keyword=` | Articles, newest first |
@@ -88,6 +89,8 @@ Mounted at `/api/v1` by `server/api/readApi.ts`. The public types are in `server
 **Filters.** `category` is a lowercase slug (1 to 40 characters). `feedId` is a UUID. `keyword` is at most 100 characters and 10 terms; terms are separated by `|` (OR), matched case-insensitively as plain text in titles and excerpts. Regex is not interpreted. Filters combine with AND. A story matches when any member article matches; with filters, the story's `articles` contains only matching articles and `matchedArticleCount` reports how many match. An unknown category is an empty result, not an error.
 
 **Operator token.** Read only from the `Authorization: Bearer` header. A token in the query string is ignored. The comparison is constant time over SHA-256 digests, and the token is never logged.
+
+**Anonymous headlines.** The public headline route is limited to the first 20 current articles, has no category, keyword, feed or cursor filters, and returns no excerpts, CVE data or story details. The full read API remains authenticated.
 
 **Public health view.** Only the stable error code is returned (for example `HTTP_404`). Raw messages stay internal.
 

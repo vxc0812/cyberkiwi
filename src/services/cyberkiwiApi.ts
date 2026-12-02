@@ -7,6 +7,7 @@
 import type {
   ApiErrorCode,
   FeedHealthPage,
+  PublicHeadlinesPage,
   StoriesPage,
   StoryDetail,
 } from '../../server/api/types';
@@ -70,6 +71,7 @@ export interface ListStoriesOptions {
 
 export interface CyberkiwiApiClient {
   listStories(options?: ListStoriesOptions): Promise<StoriesPage>;
+  listPublicHeadlines(limit?: number): Promise<PublicHeadlinesPage>;
   getStory(id: string): Promise<StoryDetail>;
   getFeedHealth(): Promise<FeedHealthPage>;
 }
@@ -120,6 +122,12 @@ export function createCyberkiwiApiClient(options: ApiClientOptions): CyberkiwiAp
   }
 
   return {
+    listPublicHeadlines(limit = 20) {
+      const params = new URLSearchParams({ limit: String(limit) });
+      return request<PublicHeadlinesPage>(`/api/v1/public/headlines?${params.toString()}`, (b) =>
+        b?.success === true && Array.isArray(b.items) && 'nextCursor' in b && typeof b.hasMore === 'boolean'
+      );
+    },
     listStories(opts = {}) {
       const params = new URLSearchParams();
       if (opts.limit !== undefined) params.set('limit', String(opts.limit));

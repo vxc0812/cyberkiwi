@@ -18,12 +18,25 @@ export interface RawReadApiConfig {
 
 const READ_API_WINDOW_MS = 60 * 1000;
 const READ_API_MAX_REQUESTS = 60;
+const PUBLIC_BRIEFING_LIMIT = 20;
 
 function asBoolean(value: string | undefined): boolean | undefined {
   if (value === undefined) return undefined;
   if (value === 'true') return true;
   if (value === 'false') return false;
   throw new Error('Expected a boolean environment value');
+}
+
+/** Anonymous access is limited to the current headline page; filters and detail routes stay private. */
+export function isPublicBriefingRequest(req: Request): boolean {
+  if (req.method !== 'GET' || req.path !== '/public/headlines') return false;
+  const keys = Object.keys(req.query);
+  if (keys.some((key) => key !== 'limit')) return false;
+  const rawLimit = req.query.limit;
+  if (rawLimit === undefined) return true;
+  if (typeof rawLimit !== 'string' || !/^\d+$/.test(rawLimit)) return false;
+  const limit = Number(rawLimit);
+  return limit >= 1 && limit <= PUBLIC_BRIEFING_LIMIT;
 }
 
 /**
@@ -67,8 +80,8 @@ export function createRawReadApiBoundary(
       },
       message: { success: false, error: { code: 'rate_limited', message: 'Too many read requests, please slow down' } },
     }));
-    router.use((_req: Request, res: Response, next) => {
-      if (!principalOf(res)) {
+    router.use((req: Request, res: Response, next) => {
+      if (!principalOf(res) && !isPublicBriefingRequest(req)) {
         res.setHeader('Cache-Control', 'no-store');
         res.status(401).json({ success: false, error: { code: 'unauthorized', message: 'missing or invalid credentials' } });
         return;
