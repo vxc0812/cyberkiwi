@@ -27,16 +27,15 @@ Write-Host "=== 2. Instalando platforms;android-34 e build-tools;34.0.0... ==="
 & cmd /c "`"$sdkManager`" `"platform-tools`" `"platforms;android-34`" `"build-tools;34.0.0`""
 
 Write-Host "=== 3. Garantindo Keystore de Release Oficial... ==="
-# Keep the legacy keystore filename and alias so existing Android releases
-# remain upgrade-compatible with the signing identity already in use.
-$keystorePath = "android\app\radar-rss-release.keystore"
+$keystorePath = if ($env:CK_KEYSTORE_PATH) { $env:CK_KEYSTORE_PATH } else { "android\app\cyberkiwi-release.keystore" }
+$keyAlias = if ($env:CK_KEY_ALIAS) { $env:CK_KEY_ALIAS } else { "cyberkiwi" }
 if (-not $env:CK_KEYSTORE_PASSWORD -or -not $env:CK_KEY_PASSWORD) { throw "Set CK_KEYSTORE_PASSWORD and CK_KEY_PASSWORD in the environment. Never hard-code them." }
 $keytool = "C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot\bin\keytool.exe"
 
 if (-not (Test-Path $keystorePath)) {
     & $keytool -genkeypair -v `
       -keystore $keystorePath `
-      -alias radarrss `
+      -alias $keyAlias `
       -keyalg RSA `
       -keysize 2048 `
       -validity 10000 `
