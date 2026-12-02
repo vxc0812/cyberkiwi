@@ -1272,6 +1272,52 @@ export default function App() {
       }).format(lastUpdated)
     : null;
   const displayedStoryCount = apiClient && serverStories ? serverStories.length : allNewsItems.length;
+  const serverRequiresAuth = Boolean(apiClient && (!user || apiStatus.code === 'unauthorized'));
+  const isBriefingView = selectedCategory === 'all';
+  const primaryBlockIds = ['sec-news', 'breaking-vulns', 'privacy', 'cloud-security'];
+  const primaryBlocks = isBriefingView
+    ? primaryBlockIds
+        .map((id) => visibleBlocks.find((block) => block.id === id))
+        .filter((block): block is DynamicBlock => Boolean(block))
+    : visibleBlocks;
+  const secondaryBlocks = isBriefingView
+    ? visibleBlocks.filter((block) => !primaryBlockIds.includes(block.id))
+    : [];
+
+  const renderBlock = (block: DynamicBlock) => {
+    const blockItems = getBlockNewsItems(block);
+    return (
+      <DynamicBlockCard
+        key={block.id}
+        block={block}
+        items={blockItems}
+        emptyKey={emptyKeyForBlock(block)}
+        isLoading={isRefreshing}
+        onRefreshBlock={fetchAllFeeds}
+        onSelectArticle={handleSelectArticle}
+        onToggleBookmark={toggleBookmark}
+        onEditBlock={() => {
+          setEditingBlock(block);
+          setIsCreateBlockOpen(true);
+        }}
+        onDeleteBlock={() => handleDeleteBlock(block.id)}
+        onUpdateBlockLayout={(layout) => handleUpdateBlockLayout(block.id, layout)}
+        onGenerateAISummary={() => handleGenerateAISummaryForBlock(block)}
+        isGeneratingAI={generatingAiBlockId === block.id}
+        theme={settings.theme}
+        accentColor={settings.accentColor}
+        bookmarkedIds={bookmarkedIds}
+        archivedIds={archivedArticleIds}
+        onToggleArchive={handleToggleArchiveItem}
+        onOpenCreateBlock={() => {
+          setEditingBlock(null);
+          setIsCreateBlockOpen(true);
+        }}
+        onOpenManageFeeds={() => setIsManageFeedsOpen(true)}
+        language={settings.language}
+      />
+    );
+  };
 
   return (
     <div className={`min-h-screen transition-colors duration-200 font-sans relative ${settings.theme === 'dark' ? 'bg-[#0a0b0e] text-neutral-100' : 'bg-neutral-100 text-neutral-900'
@@ -1427,8 +1473,25 @@ export default function App() {
           </div>
         )}
 
-        {/* Display Bookmarks List View if active */}
-        {showBookmarksOnly ? (
+        {/* Display an account gate instead of repeating an empty block for every topic. */}
+        {serverRequiresAuth ? (
+          <section className={`rounded-hero border p-8 text-center ${settings.theme === 'dark'
+              ? 'border-neutral-800 bg-neutral-900/80'
+              : 'border-neutral-200 bg-white shadow-md'
+            }`}>
+            <h1 className="font-display text-display font-bold tracking-tight">{t.nav.authRequiredTitle}</h1>
+            <p className={`mx-auto mt-3 max-w-2xl text-base leading-relaxed ${settings.theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'}`}>
+              {t.nav.authRequiredDesc}
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsAuthOpen(true)}
+              className={`mt-6 inline-flex min-h-11 items-center justify-center rounded-control px-4 py-2 text-sm font-black text-black ${getAccent(settings.accentColor).bg} ${getAccent(settings.accentColor).bgHover}`}
+            >
+              {settings.language === 'pt' ? 'Entrar' : 'Sign in'}
+            </button>
+          </section>
+        ) : showBookmarksOnly ? (
           bookmarkedArticles.length === 0 ? (
             <div className={`text-center py-20 text-sm ${settings.theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'}`}>
               {settings.language === 'pt'
@@ -1468,47 +1531,33 @@ export default function App() {
             </div>
           )
         ) : (
-          /* Dynamic Blocks Layout Grid */
-          <div className={`grid grid-cols-1 ${settings.layoutCols === 1
-              ? 'lg:grid-cols-1'
-              : settings.layoutCols === 2
-                ? 'lg:grid-cols-2'
-                : 'lg:grid-cols-3'
-            } gap-6`}>
-            {visibleBlocks.map((block) => {
-              const blockItems = getBlockNewsItems(block);
-              return (
-                <DynamicBlockCard
-                  key={block.id}
-                  block={block}
-                  items={blockItems}
-                  emptyKey={emptyKeyForBlock(block)}
-                  isLoading={isRefreshing}
-                  onRefreshBlock={fetchAllFeeds}
-                  onSelectArticle={handleSelectArticle}
-                  onToggleBookmark={toggleBookmark}
-                  onEditBlock={() => {
-                    setEditingBlock(block);
-                    setIsCreateBlockOpen(true);
-                  }}
-                  onDeleteBlock={() => handleDeleteBlock(block.id)}
-                  onUpdateBlockLayout={(layout) => handleUpdateBlockLayout(block.id, layout)}
-                  onGenerateAISummary={() => handleGenerateAISummaryForBlock(block)}
-                  isGeneratingAI={generatingAiBlockId === block.id}
-                  theme={settings.theme}
-                  accentColor={settings.accentColor}
-                  bookmarkedIds={bookmarkedIds}
-                  archivedIds={archivedArticleIds}
-                  onToggleArchive={handleToggleArchiveItem}
-                  onOpenCreateBlock={() => {
-                    setEditingBlock(null);
-                    setIsCreateBlockOpen(true);
-                  }}
-                  onOpenManageFeeds={() => setIsManageFeedsOpen(true)}
-                  language={settings.language}
-                />
-              );
-            })}
+          <div className="space-y-8">
+            {isBriefingView && (
+              <h1 className="font-display text-display font-bold tracking-tight">{t.nav.briefingTitle}</h1>
+            )}
+            <div className={`grid grid-cols-1 ${settings.layoutCols === 1
+                ? 'lg:grid-cols-1'
+                : settings.layoutCols === 2
+                  ? 'lg:grid-cols-2'
+                  : 'lg:grid-cols-3'
+              } gap-6`}>
+              {primaryBlocks.map(renderBlock)}
+            </div>
+            {secondaryBlocks.length > 0 && (
+              <details className={`rounded-hero border ${settings.theme === 'dark' ? 'border-neutral-800 bg-neutral-950/40' : 'border-neutral-200 bg-white'}`}>
+                <summary className="cursor-pointer list-none px-5 py-4 font-display text-lg font-bold">
+                  {t.nav.moreTopicsTitle}
+                </summary>
+                <div className={`grid grid-cols-1 ${settings.layoutCols === 1
+                    ? 'lg:grid-cols-1'
+                    : settings.layoutCols === 2
+                      ? 'lg:grid-cols-2'
+                      : 'lg:grid-cols-3'
+                  } gap-6 border-t p-5 ${settings.theme === 'dark' ? 'border-neutral-800' : 'border-neutral-200'}`}>
+                  {secondaryBlocks.map(renderBlock)}
+                </div>
+              </details>
+            )}
           </div>
         )}
 
@@ -1522,7 +1571,7 @@ export default function App() {
           </span>
           <div className="overflow-hidden whitespace-nowrap text-ellipsis flex-1">
             <span className={`${getAccent(settings.accentColor).text} font-bold`}>
-              {statusTime ? t.nav.statusUpdated.replace('{time}', statusTime) : t.nav.statusChecking}
+              {serverRequiresAuth ? t.nav.statusSignIn : statusTime ? t.nav.statusUpdated.replace('{time}', statusTime) : t.nav.statusChecking}
             </span>{' '}• {t.nav.storiesLoaded.replace('{count}', String(displayedStoryCount))}
           </div>
         </footer>
