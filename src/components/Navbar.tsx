@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Rss,
   RefreshCw,
   Plus,
   Bookmark,
@@ -181,8 +180,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           
           {/* Brand Logo */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className={`flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-control ${acc.bg} text-black shadow-md font-black`}>
-              <Rss className="w-4 h-4 sm:w-5 sm:h-5 animate-pulse" />
+            <div className={`flex items-center justify-center w-10 h-8 sm:w-11 sm:h-9 rounded-control ${settings.theme === 'dark' ? 'bg-emerald-950/70' : 'bg-emerald-50'} shadow-md font-black overflow-hidden`}>
+              <img
+                src="/cyberkiwi-mark.svg"
+                alt="CyberKiwi"
+                className="w-10 h-8 sm:w-11 sm:h-9 object-contain"
+              />
             </div>
             <div className="flex items-center gap-1.5">
               <span className={`font-black text-base sm:text-xl tracking-tight flex items-center ${
