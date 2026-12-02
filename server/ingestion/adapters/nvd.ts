@@ -61,6 +61,20 @@ interface CvssSummary {
   severity: string;
 }
 
+const CVE_HEADLINE_MAX_CHARS = 120;
+
+/** Keeps CVE titles scannable without cutting a word in the middle. */
+export function cveHeadline(id: string, description: string): string {
+  const normalized = description.replace(/\s+/g, ' ').trim();
+  if (!normalized) return id;
+  const prefix = `${id} · `;
+  const sentence = normalized.split(/(?<=[.!?])\s+/)[0] ?? normalized;
+  if (prefix.length + sentence.length <= CVE_HEADLINE_MAX_CHARS) return `${prefix}${sentence}`;
+  const available = Math.max(1, CVE_HEADLINE_MAX_CHARS - prefix.length - 1);
+  const clipped = sentence.slice(0, available).replace(/\s+\S*$/, '').trimEnd();
+  return `${prefix}${clipped}…`;
+}
+
 /** Prefers CVSS v3.1, then v2. Returns null when neither is present. */
 export function pickCvss(metrics: any): CvssSummary | null {
   const v31 = metrics?.cvssMetricV31?.[0]?.cvssData;
@@ -82,7 +96,7 @@ function toRawItem(cve: any): RawFeedItem | null {
   return {
     guid: cve.id,
     link: `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(cve.id)}`,
-    title: description ? `${cve.id}: ${description}` : cve.id,
+    title: cveHeadline(cve.id, description),
     contentSnippet: `${prefix}${description}`.trim(),
     creator: typeof cve.sourceIdentifier === 'string' ? cve.sourceIdentifier : undefined,
     isoDate: typeof cve.published === 'string' ? `${cve.published}Z` : undefined,

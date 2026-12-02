@@ -20,6 +20,7 @@ import {
   ChevronDown,
   ChevronUp,
   MoreHorizontal,
+  Rss,
 } from 'lucide-react';
 import { DynamicBlock, NewsItem, NewsStory, BlockLayout, AccentColor } from '../types';
 import { getAccent } from '../utils/theme';
@@ -46,7 +47,6 @@ interface DynamicBlockCardProps {
   bookmarkedIds: Set<string>;
   archivedIds?: Set<string>;
   onToggleArchive?: (item: NewsItem) => void;
-  onOpenCreateBlock?: () => void;
   onOpenManageFeeds?: () => void;
   language?: Language;
 }
@@ -69,7 +69,6 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
   bookmarkedIds,
   archivedIds = new Set(),
   onToggleArchive,
-  onOpenCreateBlock,
   onOpenManageFeeds,
   language = 'en',
 }) => {
@@ -292,7 +291,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
   };
 
   return (
-    <div className={`rounded-hero border transition-all duration-300 overflow-hidden flex flex-col h-full shadow-md ${
+    <section className={`min-w-0 rounded-hero border transition-all duration-300 overflow-hidden flex flex-col h-full shadow-md ${
       theme === 'dark'
         ? `bg-[#0e1017]/95 border-neutral-800/90 text-neutral-100 ${acc.borderHover}`
         : `bg-white border-neutral-200 text-neutral-900 ${acc.borderHover} shadow-md`
@@ -423,15 +422,16 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
             </div>
           </div>
         ) : displayItems.length === 0 ? (
-          <div className={`py-12 px-4 text-center text-sm ${theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'}`}>
+          <div className={`py-8 px-4 text-center text-sm ${theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'}`}>
+            <Rss className="mx-auto mb-3 h-5 w-5 text-neutral-500" aria-hidden="true" />
             <p>{t.block[emptyKey]}</p>
-            {(emptyKey === 'noSources' ? onOpenManageFeeds : onOpenCreateBlock) && (
+            {(emptyKey === 'noSources' ? onOpenManageFeeds : onRefreshBlock) && (
               <button
                 type="button"
-                onClick={emptyKey === 'noSources' ? onOpenManageFeeds : onOpenCreateBlock}
+                onClick={emptyKey === 'noSources' ? onOpenManageFeeds : onRefreshBlock}
                 className={`mt-4 inline-flex min-h-10 items-center justify-center rounded-control border px-3 py-2 text-sm font-bold transition-opacity ${acc.borderLight} ${acc.textDark} ${acc.bgLight} hover:opacity-80`}
               >
-                {emptyKey === 'noSources' ? t.block.connectSources : t.block.addTopic}
+                {emptyKey === 'noSources' ? t.block.manageSources : t.block.refresh}
               </button>
             )}
           </div>
@@ -1030,6 +1030,6 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
         )}
       </div>
 
-    </div>
+    </section>
   );
 };

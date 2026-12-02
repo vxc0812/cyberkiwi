@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { NVD_API_BASE, adapterFor, disabledReasonFor } from '../server/ingestion/catalogPolicy';
-import { NVD_MAX_WINDOW_DAYS, nvdRequestHeaders, nvdRequestUrl, nvdTimestamp, nvdWindow, parseNvdResponse, pickCvss } from '../server/ingestion/adapters/nvd';
+import { NVD_MAX_WINDOW_DAYS, cveHeadline, nvdRequestHeaders, nvdRequestUrl, nvdTimestamp, nvdWindow, parseNvdResponse, pickCvss } from '../server/ingestion/adapters/nvd';
 import { normalizeBatch } from '../server/ingestion/contract';
 import { CYBERSEC_DEFAULT_FEEDS } from '../src/data/cybersecFeeds';
 
@@ -79,12 +79,19 @@ check('parse: maps English descriptions, prefers CVSS v3.1, falls back to v2, an
   assert.equal(parsed.items.length, 3, 'the null entry is skipped');
   const [a, b, c] = parsed.items;
   assert.equal(a.guid, 'CVE-2026-1001');
-  assert.equal(a.title, 'CVE-2026-1001: Remote code execution in ExampleVPN via crafted request.');
+  assert.equal(a.title, 'CVE-2026-1001 · Remote code execution in ExampleVPN via crafted request.');
   assert.equal(a.contentSnippet, 'CVSS 9.8 CRITICAL. Remote code execution in ExampleVPN via crafted request.');
   assert.equal(a.link, 'https://nvd.nist.gov/vuln/detail/CVE-2026-1001');
   assert.equal(a.isoDate, '2026-11-12T08:00:00.000Z');
   assert.equal(b.contentSnippet, 'CVSS 5 MEDIUM. Old scoring only.');
   assert.equal(c.title, 'CVE-2026-1003', 'no description falls back to the id');
+});
+
+check('headline: long CVE descriptions are shortened at a word boundary', () => {
+  const title = cveHeadline('CVE-2026-1004', 'A very long description that keeps going with affected versions, deployment details, and extra context that should not fill the card or cut through a word in the middle.');
+  assert.ok(title.length <= 123);
+  assert.match(title, /…$/);
+  assert.doesNotMatch(title, /[a-z]…$/);
 });
 
 check('parse: the NVD items flow through the same normalizer as RSS items', () => {

@@ -1300,6 +1300,16 @@ export default function App() {
   const secondaryBlocks = isBriefingView
     ? publicHeadlinesAvailable ? [] : visibleBlocks.filter((block) => !primaryBlockIds.includes(block.id))
     : [];
+  const blocksResolved = !apiClient || blocks.every((block) => Object.prototype.hasOwnProperty.call(blockStories, block.id));
+  const canCollapseQuietTopics = isBriefingView && !publicMode && !isRefreshing && blocksResolved;
+  const quietTopicCandidates = [...primaryBlocks, ...secondaryBlocks];
+  const quietTopicIds = new Set(
+    canCollapseQuietTopics
+      ? quietTopicCandidates.filter((block) => getBlockNewsItems(block).length === 0).map((block) => block.id)
+      : []
+  );
+  const renderedPrimaryBlocks = primaryBlocks.filter((block) => !quietTopicIds.has(block.id));
+  const renderedSecondaryBlocks = secondaryBlocks.filter((block) => !quietTopicIds.has(block.id));
 
   const renderBlock = (block: DynamicBlock) => {
     const blockItems = getBlockNewsItems(block);
@@ -1330,14 +1340,6 @@ export default function App() {
         bookmarkedIds={bookmarkedIds}
         archivedIds={archivedArticleIds}
         onToggleArchive={publicHeadlinesAvailable ? () => setIsAuthOpen(true) : handleToggleArchiveItem}
-        onOpenCreateBlock={() => {
-          if (publicMode) {
-            setIsAuthOpen(true);
-            return;
-          }
-          setEditingBlock(null);
-          setIsCreateBlockOpen(true);
-        }}
         onOpenManageFeeds={() => publicMode ? setIsAuthOpen(true) : setIsManageFeedsOpen(true)}
         language={settings.language}
       />
@@ -1572,15 +1574,33 @@ export default function App() {
             {isBriefingView && (
               <h1 className="font-display text-display font-bold tracking-tight">{t.nav.briefingTitle}</h1>
             )}
+            {quietTopicIds.size > 0 && (
+              <div className={`flex flex-wrap items-center justify-between gap-3 rounded-card border px-4 py-3 text-sm ${settings.theme === 'dark'
+                ? 'border-neutral-800 bg-neutral-950/50 text-neutral-300'
+                : 'border-neutral-200 bg-white text-neutral-700'
+                }`}>
+                <span>{t.nav.quietTopics.replace('{count}', String(quietTopicIds.size))}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingBlock(null);
+                    setIsCreateBlockOpen(true);
+                  }}
+                  className={`font-bold ${getAccent(settings.accentColor).text} hover:underline`}
+                >
+                  {t.nav.newBlock}
+                </button>
+              </div>
+            )}
             <div className={`grid grid-cols-1 ${settings.layoutCols === 1
                 ? 'lg:grid-cols-1'
                 : settings.layoutCols === 2
                   ? 'lg:grid-cols-2'
                   : 'lg:grid-cols-3'
               } gap-6`}>
-              {primaryBlocks.map(renderBlock)}
+              {renderedPrimaryBlocks.map(renderBlock)}
             </div>
-            {secondaryBlocks.length > 0 && (
+            {renderedSecondaryBlocks.length > 0 && (
               <details className={`rounded-hero border ${settings.theme === 'dark' ? 'border-neutral-800 bg-neutral-950/40' : 'border-neutral-200 bg-white'}`}>
                 <summary className="cursor-pointer list-none px-5 py-4 font-display text-lg font-bold">
                   {t.nav.moreTopicsTitle}
@@ -1591,7 +1611,7 @@ export default function App() {
                       ? 'lg:grid-cols-2'
                       : 'lg:grid-cols-3'
                   } gap-6 border-t p-5 ${settings.theme === 'dark' ? 'border-neutral-800' : 'border-neutral-200'}`}>
-                  {secondaryBlocks.map(renderBlock)}
+                  {renderedSecondaryBlocks.map(renderBlock)}
                 </div>
               </details>
             )}
