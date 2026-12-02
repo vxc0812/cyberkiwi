@@ -89,9 +89,7 @@ check('parse: maps English descriptions, prefers CVSS v3.1, falls back to v2, an
 
 check('headline: long CVE descriptions are shortened at a word boundary', () => {
   const title = cveHeadline('CVE-2026-1004', 'A very long description that keeps going with affected versions, deployment details, and extra context that should not fill the card or cut through a word in the middle.');
-  assert.ok(title.length <= 123);
-  assert.match(title, /…$/);
-  assert.doesNotMatch(title, /[a-z]…$/);
+  assert.equal(title, 'CVE-2026-1004 · A very long description that keeps going with affected versions, deployment details, and extra context…');
 });
 
 check('parse: the NVD items flow through the same normalizer as RSS items', () => {
