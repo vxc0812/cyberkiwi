@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 96" role="img" aria-labelledby="title">
-  <title>CyberKiwi</title>
-  <g fill="none" stroke="#0A4D3C" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke-width="7" d="M18 70c7-10 12-16 12-25 0-13 9-22 22-22 7 0 12 3 17 6 10-10 22-15 34-13 14 2 23 12 23 25 0 14-7 24-19 31-7 4-14 6-19 13-2 3-3 7-3 11"/>
-    <path stroke-width="7" d="M83 70c-10 2-20 0-27-6-5-4-7-11-14-12-7-1-14 5-21 14"/>
-    <path stroke-width="7" d="M67 73c2 7 1 15-4 18H49M82 73c4 5 5 12 3 18H72"/>
-    <path stroke-width="6" d="M48 33c-7 3-13 9-18 17"/>
+  <title>CyberKiwi K/C mark</title>
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <!-- The open rounded body is a C; the inner wing and stance form a K. -->
+    <path stroke-width="8" d="M103 25C91 14 73 11 57 17C41 23 32 35 32 50C32 66 42 79 58 84C75 89 94 83 104 70"/>
+    <path stroke-width="7" d="M49 29C39 32 31 40 24 50L12 62C9 65 11 69 16 68L34 63"/>
+    <path stroke-width="7" d="M68 43V80M68 63L91 43M68 63L91 84"/>
   </g>
-  <circle cx="49" cy="34" r="4" fill="#0A4D3C"/>
+  <circle cx="50" cy="31" r="4" fill="#FFFFFF"/>
 </svg>
