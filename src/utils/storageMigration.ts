@@ -1,6 +1,6 @@
 /**
- * One-time migration from the legacy Radar RSS / RadarSec storage keys to the
- * CyberKiwi keys. Safe to run on every start: it only copies when the new key is
+ * One-time migration from legacy pre-CyberKiwi storage keys to the CyberKiwi
+ * keys. Safe to run on every start: it only copies when the new key is
  * missing, and it never throws (private mode or blocked storage must not stop startup).
  */
 const LEGACY_TO_CURRENT: Array<[string, string]> = [
