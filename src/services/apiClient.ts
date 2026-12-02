@@ -42,7 +42,7 @@ export function onSessionLost(listener: () => void): () => void {
   return () => sessionLostListeners.delete(listener);
 }
 
-/** Base URL of the API. Empty on the web, where the page and the API share an origin. */
+/** Base URL of the API. Web builds may point at a separate API origin through Vite config. */
 export const getApiBaseUrl = (): string => {
   if (typeof window !== 'undefined') {
     if (
@@ -54,7 +54,11 @@ export const getApiBaseUrl = (): string => {
       return 'http://127.0.0.1:3000';
     }
   }
-  return '';
+  try {
+    return configuredApiBaseUrl((import.meta as any).env ?? {}, false) ?? '';
+  } catch {
+    return '';
+  }
 };
 
 /**

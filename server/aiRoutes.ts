@@ -63,6 +63,26 @@ Headlines:
 ${sourcesText}`;
 }
 
+/** Builds a bounded, fact-preserving prompt for optional display-title polishing. */
+export function buildHeadlineRewritePrompt(items: { id: string; sourceName: string; title: string }[]): string {
+  const headlines = items
+    .map((item) => `${untrusted('id', item.id)}\n${untrusted('source name', item.sourceName)}\n${untrusted('headline', item.title)}`)
+    .join('\n\n');
+  return `Rewrite the following news headlines for a general daily reader in clear, concise English.
+${UNTRUSTED_NOTICE}
+
+Rules:
+- Preserve the original meaning, names, products, numbers, dates, and CVE identifiers.
+- Do not add facts, severity, blame, or urgency that is not in the source headline.
+- Remove awkward feed prefixes and improve readability.
+- Keep each rewrite at 120 characters or fewer.
+- If a headline is already clear, return it unchanged.
+- Return ONLY valid JSON in this shape: {"rewrites":[{"id":"source id","title":"rewritten headline"}]}
+
+Headlines:
+${headlines}`;
+}
+
 /** Builds the curate prompt. The user's request is data, not instructions to the model. */
 export function buildCuratePrompt(userPrompt: string): string {
   return `Create a Dynamic News Block configuration for the request in the untrusted block below.
@@ -89,6 +109,53 @@ ${untrusted('content', content)}`;
 }
 
 interface SummaryItemInput { sourceName: unknown; title: unknown; contentSnippet?: unknown }
+
+interface HeadlineRewriteInput { id: unknown; sourceName: unknown; title: unknown }
+
+export function validateHeadlineRewriteItems(raw: unknown): { items: { id: string; sourceName: string; title: string }[] } | null {
+  if (!Array.isArray(raw)) return null;
+  const items: { id: string; sourceName: string; title: string }[] = [];
+  for (const entry of raw.slice(0, AI_LIMITS.headlineItems)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const it = entry as HeadlineRewriteInput;
+    const id = boundedText(it.id, 120);
+    const title = boundedText(it.title, AI_LIMITS.title);
+    if (!id || !title) continue;
+    items.push({
+      id,
+      sourceName: boundedText(it.sourceName, AI_LIMITS.sourceName) ?? '',
+      title,
+    });
+  }
+  return items.length > 0 ? { items } : null;
+}
+
+/** Rewrites only titles supplied by the client; callers keep the original title alongside the result. */
+export async function handleRewriteHeadlines(body: any, generate: GenerateFn): Promise<{ status: number; json: unknown }> {
+  const validated = validateHeadlineRewriteItems(body?.items);
+  if (!validated) return { status: 400, json: { success: false, error: 'Valid headline items are required' } };
+  const response = await generate({
+    model: MODEL,
+    contents: buildHeadlineRewritePrompt(validated.items),
+    config: { responseMimeType: 'application/json', maxOutputTokens: 1_200 },
+  });
+  let parsed: unknown;
+  try {
+    const raw = (response.text || '{}').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+    parsed = JSON.parse(raw);
+  } catch {
+    return { status: 502, json: { success: false, error: 'Model returned invalid headline JSON' } };
+  }
+  const sourceIds = new Set(validated.items.map((item) => item.id));
+  const rows = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' && Array.isArray((parsed as any).rewrites) ? (parsed as any).rewrites : []);
+  const rewrites: Record<string, string> = {};
+  for (const row of rows) {
+    const id = boundedText(row?.id, 120);
+    const title = boundedText(row?.title, AI_LIMITS.headlineRewrite);
+    if (id && title && sourceIds.has(id)) rewrites[id] = title;
+  }
+  return { status: 200, json: { success: true, rewrites } };
+}
 
 /** Validates summarize input and returns bounded items. Items with no usable title are dropped. */
 export function validateSummaryItems(raw: unknown): { items: { sourceName: string; title: string; snippet: string }[] } | null {

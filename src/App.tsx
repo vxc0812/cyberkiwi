@@ -24,7 +24,7 @@ import { emptyStateFor } from './services/emptyState';
 const STORY_PAGE_SIZE = 50;
 import { getAccent } from './utils/theme';
 import { Bookmark, Sparkles, Plus, Radio, Layers, RefreshCw, Archive, Trash2, CheckCircle2 } from 'lucide-react';
-import { fetchRssFeeds, isNativePlatform, summarizeBlockWithAi } from './services/apiAdapter';
+import { fetchRssFeeds, isNativePlatform, rewriteHeadlinesWithAi, summarizeBlockWithAi } from './services/apiAdapter';
 import {
   initializeNotificationChannels,
   sendNativeNotification,
@@ -171,6 +171,8 @@ export default function App() {
   const [showArchiveOnly, setShowArchiveOnly] = useState<boolean>(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [headlineRewrites, setHeadlineRewrites] = useState<Record<string, string>>({});
+  const [isRewritingHeadlines, setIsRewritingHeadlines] = useState(false);
 
   const addToast = useCallback((toastData: {
     title: string;
@@ -884,6 +886,20 @@ export default function App() {
     });
   };
 
+  const decorateHeadline = useCallback((item: NewsItem): NewsItem => {
+    const displayTitle = headlineRewrites[item.id];
+    return displayTitle ? { ...item, displayTitle } : item;
+  }, [headlineRewrites]);
+
+  const decorateStory = useCallback((story: NewsStory): NewsStory => {
+    const displayTitle = headlineRewrites[story.id] ?? headlineRewrites[story.articles[0]?.id];
+    return {
+      ...story,
+      ...(displayTitle ? { displayTitle } : {}),
+      articles: story.articles.map(decorateHeadline),
+    };
+  }, [decorateHeadline, headlineRewrites]);
+
   // Filter items per Dynamic Block
   const getBlockNewsItems = useCallback((block: DynamicBlock): NewsItem[] => {
     // Server mode: the block shows the stories its own query returned. Archive and search still apply.
@@ -897,7 +913,7 @@ export default function App() {
         .filter((it) => (showArchiveOnly ? archivedArticleIds.has(it.id) : !archivedArticleIds.has(it.id)))
         .filter((it) => user || !block.categoryFilter || it.sourceCategory === block.categoryFilter)
         .filter((it) => !q || it.title.toLowerCase().includes(q) || it.sourceName.toLowerCase().includes(q));
-      return groupItemsByStory(articles, stories);
+      return groupItemsByStory(articles, stories).map(decorateStory);
     }
 
     let list = allNewsItems;
@@ -956,9 +972,41 @@ export default function App() {
     // Cluster items into unified multi-source stories
     // With server stories, the server already clustered them: regroup filtered articles by story.
     // Otherwise (no server, or before the first successful load) cluster on the client as before.
-    if (serverStories) return groupItemsByStory(list, serverStories);
-    return clusterNewsItems(list, settings.deduplication);
-  }, [allNewsItems, feeds, debouncedSearchQuery, showArchiveOnly, archivedArticleIds, settings.deduplication, serverStories, apiClient, blockStories, user]);
+    if (serverStories) return groupItemsByStory(list, serverStories).map(decorateStory);
+    return clusterNewsItems(list, settings.deduplication).map(decorateStory);
+  }, [allNewsItems, feeds, debouncedSearchQuery, showArchiveOnly, archivedArticleIds, settings.deduplication, serverStories, apiClient, blockStories, user, decorateStory]);
+
+  const handleRewriteHeadlines = async () => {
+    if (!user) {
+      setIsAuthOpen(true);
+      return;
+    }
+    const candidates = allNewsItems
+      .filter((item) => item.title.trim().length > 0)
+      .slice(0, 12);
+    if (candidates.length === 0) return;
+
+    setIsRewritingHeadlines(true);
+    try {
+      const result = await rewriteHeadlinesWithAi(candidates.map(({ id, sourceName, title }) => ({ id, sourceName, title })));
+      if (result.success && result.rewrites) {
+        setHeadlineRewrites((previous) => ({ ...previous, ...result.rewrites }));
+        addToast({
+          title: 'Headlines polished',
+          message: `${Object.keys(result.rewrites).length} headlines updated for display.`,
+          type: 'success',
+        });
+      } else {
+        addToast({
+          title: 'Headline polishing unavailable',
+          message: result.error || 'The headlines could not be polished right now.',
+          type: 'warning',
+        });
+      }
+    } finally {
+      setIsRewritingHeadlines(false);
+    }
+  };
 
   // Generate AI Summary for Block
   const handleGenerateAISummaryForBlock = async (block: DynamicBlock) => {
@@ -1412,7 +1460,7 @@ export default function App() {
 
       {/* Breaking News Ticker Bar */}
       <TickerBar
-        items={allNewsItems}
+        items={allNewsItems.map(decorateHeadline)}
         onSelectArticle={publicHeadlinesAvailable ? () => setIsAuthOpen(true) : handleSelectArticle}
         theme={settings.theme}
         accentColor={settings.accentColor}
@@ -1539,7 +1587,7 @@ export default function App() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {bookmarkedArticles.map((item) => (
+              {bookmarkedArticles.map(decorateHeadline).map((item) => (
                 <div
                   key={item.id}
                   onClick={() => handleSelectArticle(item)}
@@ -1548,7 +1596,7 @@ export default function App() {
                 >
                   <div>
                     <span className={`text-sm font-black ${getAccent(settings.accentColor).text} mb-2 block`}>{item.sourceName}</span>
-                    <h3 className={`font-display font-bold text-heading mb-2 ${getAccent(settings.accentColor).groupTextHover} transition-colors leading-snug`}>{item.title}</h3>
+                    <h3 className={`font-display font-bold text-heading mb-2 ${getAccent(settings.accentColor).groupTextHover} transition-colors leading-snug`}>{item.displayTitle ?? item.title}</h3>
                     <p className={`text-sm line-clamp-3 leading-relaxed ${settings.theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'}`}>{item.contentSnippet}</p>
                   </div>
                   <div className={`pt-3 border-t mt-4 flex items-center justify-between text-sm ${settings.theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'} ${
@@ -1572,7 +1620,20 @@ export default function App() {
         ) : (
           <div className="space-y-8">
             {isBriefingView && (
-              <h1 className="font-display text-display font-bold tracking-tight">{t.nav.briefingTitle}</h1>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="font-display text-display font-bold tracking-tight">{t.nav.briefingTitle}</h1>
+                {user && allNewsItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void handleRewriteHeadlines()}
+                    disabled={isRewritingHeadlines}
+                    className={`inline-flex min-h-10 items-center gap-2 rounded-control border px-3 py-2 text-sm font-bold transition-opacity ${getAccent(settings.accentColor).borderLight} ${getAccent(settings.accentColor).textDark} ${getAccent(settings.accentColor).bgLight} hover:opacity-80 disabled:cursor-wait disabled:opacity-60`}
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    {isRewritingHeadlines ? 'Polishing headlines…' : 'Polish headlines'}
+                  </button>
+                )}
+              </div>
             )}
             {quietTopicIds.size > 0 && (
               <div className={`flex flex-wrap items-center justify-between gap-3 rounded-card border px-4 py-3 text-sm ${settings.theme === 'dark'

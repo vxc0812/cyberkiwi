@@ -239,7 +239,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     ? story.uniqueSources[activeSourceIndex]
     : null;
 
-  const displayTitle = currentSource ? currentSource.title : article?.title || '';
+  const displayTitle = currentSource ? currentSource.title : (article?.displayTitle ?? article?.title ?? '');
   const displaySnippet = currentSource ? currentSource.contentSnippet : article?.contentSnippet || '';
   const displayLink = currentSource ? currentSource.link : article?.link || '';
   // Only plain http(s) links become navigable. A javascript: or data: link from a feed is never rendered as a link.

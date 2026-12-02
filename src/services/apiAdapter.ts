@@ -296,6 +296,26 @@ export async function summarizeBlockWithAi(
   }
 }
 
+export async function rewriteHeadlinesWithAi(
+  items: Pick<NewsItem, 'id' | 'sourceName' | 'title'>[],
+): Promise<{ success: boolean; rewrites?: Record<string, string>; error?: string }> {
+  const keyStore = await getDefaultAiKeyStore();
+  const hasUserKey = Boolean(await keyStore.get());
+  if (isNativePlatform() && nativeAiMode({ hasUserKey, apiBase: nativeApiBase() }) === 'fallback') {
+    return { success: false, error: 'Configure the CyberKiwi server to polish headlines.' };
+  }
+  try {
+    const res = await apiFetch('/api/ai/rewrite-headlines', {
+      method: 'POST',
+      headers: await aiAuthHeaders(keyStore),
+      body: JSON.stringify({ items: items.slice(0, 12) }),
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Could not polish headlines.' };
+  }
+}
+
 // 4. AI Curate Block
 export async function curateBlockWithAi(userPrompt: string): Promise<{ success: boolean; blockConfig?: any; error?: string }> {
   const keyStore = await getDefaultAiKeyStore();

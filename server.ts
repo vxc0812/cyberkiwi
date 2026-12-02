@@ -2,7 +2,7 @@ import express, { Request, Response as ExpressResponse, NextFunction } from 'exp
 import path from 'path';
 import { parseFeedBounded, stripTags } from './server/feedParser';
 import { BYOK_HEADER, configuredAiToken, isWellFormedGeminiKey, requireAiCaller, type AiCaller } from './server/aiGuard';
-import { asRoute, handleAssess, handleChat, handleCurate, handleSpeech, handleSummarize, handleTranslate, handleValidateKey } from './server/aiRoutes';
+import { asRoute, handleAssess, handleChat, handleCurate, handleRewriteHeadlines, handleSpeech, handleSummarize, handleTranslate, handleValidateKey } from './server/aiRoutes';
 import { attachSession, principalOf } from './server/auth/middleware';
 import { requireSafeOrigin } from './server/auth/csrf';
 import { createAuthRouter } from './server/auth/routes';
@@ -568,6 +568,7 @@ const aiGuard = requireAiCaller({
 });
 
 const aiSummarize = asRoute(handleSummarize, generatorFor, 'summarize');
+const aiRewriteHeadlines = asRoute(handleRewriteHeadlines, generatorFor, 'rewrite-headlines');
 const aiCurate = asRoute(handleCurate, generatorFor, 'curate block');
 const aiTranslate = asRoute(handleTranslate, generatorFor, 'translate');
 const aiChat = async (req: Request, res: ExpressResponse) => {
@@ -617,6 +618,7 @@ const aiSpeech = async (req: Request, res: ExpressResponse) => {
 };
 
 app.post('/api/ai/summarize', aiGuard, aiSummarize);
+app.post('/api/ai/rewrite-headlines', aiGuard, aiRewriteHeadlines);
 app.post('/api/ai/curate', aiGuard, aiCurate);
 app.post('/api/ai/translate', aiGuard, aiTranslate);
 app.post('/api/ai/chat', aiGuard, aiChat);

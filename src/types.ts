@@ -40,6 +40,8 @@ export interface CveData {
 export interface NewsItem {
   id: string;
   title: string;
+  /** Optional AI-polished title for display; the feed title remains the source of truth. */
+  displayTitle?: string;
   link: string;
   contentSnippet: string;
   contentHtml?: string;

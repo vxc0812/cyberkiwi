@@ -33,6 +33,8 @@ export const AI_LIMITS = {
   userPrompt: 500,
   translateTitle: 300,
   translateContent: 4_000,
+  headlineItems: 12,
+  headlineRewrite: 140,
   summaryItems: 10,
   chatMessages: 12,
   chatMessage: 4_000,

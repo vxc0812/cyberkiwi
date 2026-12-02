@@ -118,7 +118,7 @@ export const TickerBar: React.FC<TickerBarProps> = ({ items, onSelectArticle, th
                 onClick={() => onSelectArticle(item)}
                 className={`group min-w-[min(82vw,23rem)] snap-start rounded-control border px-3 py-2 text-left transition-colors hover:border-amber-400/70 ${severityStyles}`}
               >
-                <span className="block truncate text-sm font-bold leading-snug group-hover:text-amber-300">{item.title}</span>
+                <span className="block truncate text-sm font-bold leading-snug group-hover:text-amber-300">{item.displayTitle ?? item.title}</span>
                 <span className="mt-1 block truncate text-sm opacity-70">{item.sourceName}</span>
               </button>
             );

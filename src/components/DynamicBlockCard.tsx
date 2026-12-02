@@ -80,6 +80,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
   const t = getTranslation(language);
 
   const displayItems = items.slice(0, block.itemCount);
+  const headlineOf = (item: NewsItem) => item.displayTitle ?? item.title;
 
   const handleArticleCardKeyDown = (event: React.KeyboardEvent<HTMLElement>, item: NewsItem) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -449,7 +450,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                       onKeyDown={(event) => handleArticleCardKeyDown(event, displayItems[0])}
                       role="button"
                       tabIndex={0}
-                      aria-label={`${t.block.readArticle}: ${displayItems[0].title}`}
+                      aria-label={`${t.block.readArticle}: ${headlineOf(displayItems[0])}`}
                       className={`md:col-span-7 group cursor-pointer rounded-card overflow-hidden border ${
                         theme === 'dark'
                           ? 'border-neutral-700 bg-[#131520] hover:border-amber-400'
@@ -463,7 +464,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         }`}>
                             <SafeImage 
                               src={displayItems[0].imageUrl} 
-                              alt={displayItems[0].title}
+                              alt={headlineOf(displayItems[0])}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               sourceName={displayItems[0].sourceName}
                             />
@@ -500,7 +501,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                             ? 'text-neutral-100 group-hover:text-amber-400'
                             : 'text-neutral-900 group-hover:text-amber-600'
                         }`}>
-                          {displayItems[0].title}
+                          {headlineOf(displayItems[0])}
                         </h3>
                         <p className={`text-sm line-clamp-2 leading-relaxed mb-2 ${
                           theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'
@@ -561,7 +562,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                             onClick={(e) => {
                               e.stopPropagation();
                               shareArticle({
-                                title: displayItems[0].title,
+                                title: headlineOf(displayItems[0]),
                                 text: displayItems[0].contentSnippet,
                                 url: displayItems[0].link,
                               });
@@ -600,7 +601,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
                         role="button"
                         tabIndex={0}
-                        aria-label={`${t.block.readArticle}: ${item.title}`}
+                        aria-label={`${t.block.readArticle}: ${headlineOf(item)}`}
                         className={`p-3 rounded-card border transition-all cursor-pointer group flex items-center justify-between gap-3 ${
                           theme === 'dark'
                             ? 'bg-[#131520]/80 border-neutral-800/80 hover:border-amber-500/60 hover:shadow-md'
@@ -636,14 +637,14 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                               ? 'text-neutral-100 group-hover:text-amber-400'
                               : 'text-neutral-900 group-hover:text-amber-600'
                           }`}>
-                            {item.title}
+                            {headlineOf(item)}
                           </h4>
                         </div>
                         {item.imageUrl && (
                           <div className="w-14 h-14 rounded-control overflow-hidden shrink-0 bg-neutral-950 border border-neutral-800/40">
                             <SafeImage
                               src={item.imageUrl}
-                              alt={item.title}
+                              alt={headlineOf(item)}
                               fallbackType="square"
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               sourceName={item.sourceName}
@@ -670,7 +671,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
                         role="button"
                         tabIndex={0}
-                        aria-label={`${t.block.readArticle}: ${item.title}`}
+                        aria-label={`${t.block.readArticle}: ${headlineOf(item)}`}
                         className={`p-3 rounded-card border transition-all cursor-pointer group flex items-center justify-between gap-3 ${
                           theme === 'dark'
                             ? 'bg-[#131520]/80 border-neutral-800/80 hover:border-amber-500/60 hover:shadow-md'
@@ -706,14 +707,14 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                               ? 'text-neutral-100 group-hover:text-amber-400'
                               : 'text-neutral-900 group-hover:text-amber-600'
                           }`}>
-                            {item.title}
+                            {headlineOf(item)}
                           </h4>
                         </div>
                         {item.imageUrl && (
                           <div className="w-12 h-12 rounded-control overflow-hidden shrink-0 bg-neutral-950 border border-neutral-800/40">
                             <SafeImage
                               src={item.imageUrl}
-                              alt={item.title}
+                              alt={headlineOf(item)}
                               fallbackType="square"
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               sourceName={item.sourceName}
@@ -740,7 +741,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                       onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
                       role="button"
                       tabIndex={0}
-                      aria-label={`${t.block.readArticle}: ${item.title}`}
+                      aria-label={`${t.block.readArticle}: ${headlineOf(item)}`}
                       className={`rounded-card border p-3.5 flex flex-col justify-between group cursor-pointer transition-all duration-200 ${
                         theme === 'dark'
                           ? isFirst
@@ -758,7 +759,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                           }`}>
                             <SafeImage 
                               src={item.imageUrl} 
-                              alt={item.title} 
+                              alt={headlineOf(item)}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               sourceName={item.sourceName}
                             />
@@ -785,7 +786,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                             ? 'text-neutral-100 group-hover:text-amber-400'
                             : 'text-neutral-900 group-hover:text-amber-600'
                         }`}>
-                          {item.title}
+                          {headlineOf(item)}
                         </h4>
                         <p className="text-sm text-neutral-400 line-clamp-2 leading-relaxed">
                           {item.contentSnippet}
@@ -805,7 +806,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                             onClick={(e) => {
                               e.stopPropagation();
                               shareArticle({
-                                title: item.title,
+                                title: headlineOf(item),
                                 text: item.contentSnippet,
                                 url: item.link,
                               });
@@ -845,7 +846,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                     onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${t.block.readArticle}: ${item.title}`}
+                    aria-label={`${t.block.readArticle}: ${headlineOf(item)}`}
                     className={`p-3 rounded-card border flex items-center justify-between gap-4 group cursor-pointer transition-all ${
                       theme === 'dark'
                         ? 'bg-[#13141c]/80 border-neutral-800/80 hover:border-amber-500/60'
@@ -856,7 +857,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                       <div className="w-16 h-16 rounded-control overflow-hidden shrink-0 bg-neutral-950 border border-neutral-800/40 hidden sm:block">
                         <SafeImage
                           src={item.imageUrl}
-                          alt={item.title}
+                          alt={headlineOf(item)}
                           fallbackType="square"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           sourceName={item.sourceName}
@@ -874,7 +875,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         {renderSentiment(item.sentiment)}
                       </div>
                       <h4 className="font-bold text-sm sm:text-sm group-hover:text-amber-500 transition-colors truncate">
-                        {item.title}
+                        {headlineOf(item)}
                       </h4>
                       <p className="text-sm text-zinc-500 dark:text-zinc-400 truncate">
                         {item.contentSnippet}
@@ -887,7 +888,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         onClick={(e) => {
                           e.stopPropagation();
                           shareArticle({
-                            title: item.title,
+                            title: headlineOf(item),
                             text: item.contentSnippet,
                             url: item.link,
                           });
@@ -927,7 +928,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                     onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${t.block.readArticle}: ${item.title}`}
+                    aria-label={`${t.block.readArticle}: ${headlineOf(item)}`}
                     className="py-2 px-1 flex items-center justify-between gap-3 group cursor-pointer hover:bg-amber-500/5 rounded-chip transition-colors"
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -940,7 +941,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                       <h4 className={`font-medium text-sm truncate group-hover:text-amber-500 ${
                         theme === 'dark' ? 'text-neutral-200' : 'text-neutral-800'
                       }`}>
-                        {item.title}
+                        {headlineOf(item)}
                       </h4>
                       {(item as NewsStory).isCluster && (item as NewsStory).sourcesCount > 1 && (
                         <span className="inline-flex items-center gap-1 text-sm font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0">
@@ -958,7 +959,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         onClick={(e) => {
                           e.stopPropagation();
                           shareArticle({
-                            title: item.title,
+                            title: headlineOf(item),
                             text: item.contentSnippet,
                             url: item.link,
                           });
@@ -996,7 +997,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                     onKeyDown={(event) => handleArticleCardKeyDown(event, item)}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${t.block.readArticle}: ${item.title}`}
+                    aria-label={`${t.block.readArticle}: ${headlineOf(item)}`}
                     className={`w-64 p-3 rounded-control border shrink-0 flex flex-col justify-between group cursor-pointer transition-all ${
                       theme === 'dark'
                         ? 'bg-zinc-950/70 border-zinc-800 hover:border-amber-500/40'
@@ -1016,7 +1017,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                         )}
                       </div>
                       <h4 className="font-bold text-sm line-clamp-2 group-hover:text-amber-500">
-                        {item.title}
+                        {headlineOf(item)}
                       </h4>
                     </div>
                     <span className="text-sm text-zinc-400 mt-2 block">
