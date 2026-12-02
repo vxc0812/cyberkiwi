@@ -12,7 +12,8 @@ import {
   Globe,
   Archive,
   Menu,
-  X
+  X,
+  MessageCircle
 } from 'lucide-react';
 import { AppSettings } from '../types';
 import { getAccent } from '../utils/theme';
@@ -27,6 +28,7 @@ interface NavbarProps {
   onOpenManageFeeds: () => void;
   onOpenGlobalFeeds: () => void;
   onOpenAICurator: () => void;
+  onOpenAIChat: () => void;
   onOpenSettings: () => void;
   onToggleBookmarks: () => void;
   showBookmarksOnly: boolean;
@@ -53,6 +55,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenManageFeeds,
   onOpenGlobalFeeds,
   onOpenAICurator,
+  onOpenAIChat,
   onOpenSettings,
   onToggleBookmarks,
   showBookmarksOnly,
@@ -258,6 +261,22 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">{t.nav.aiCurator}</span>
+            </button>
+
+            {/* AI Chat Button */}
+            <button
+              type="button"
+              onClick={onOpenAIChat}
+              aria-label={settings.language === 'pt' ? 'Abrir chat CyberKiwi' : 'Open CyberKiwi chat'}
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-card text-sm font-black border transition-all ${
+                settings.theme === 'dark'
+                  ? 'bg-neutral-900 border-neutral-700 text-neutral-200 hover:border-amber-500/60 hover:text-amber-300'
+                  : 'bg-neutral-100 border-neutral-300 text-neutral-800 hover:border-amber-500/60'
+              }`}
+              title={settings.language === 'pt' ? 'Chat CyberKiwi' : 'CyberKiwi Chat'}
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Chat</span>
             </button>
 
             {/* Add Dynamic Block Button */}

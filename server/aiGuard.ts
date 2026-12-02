@@ -1,5 +1,5 @@
 /**
- * Controls for the Gemini proxy routes: who may call, which key is spent, quotas, input bounds and
+ * Controls for the AI proxy routes: who may call, which key is spent, quotas, input bounds and
  * prompt delimiting.
  *
  * Three ways in, checked in this order:
@@ -34,6 +34,10 @@ export const AI_LIMITS = {
   translateTitle: 300,
   translateContent: 4_000,
   summaryItems: 10,
+  chatMessages: 12,
+  chatMessage: 4_000,
+  assessmentTitle: 300,
+  assessmentContent: 2_500,
 } as const;
 
 /** The configured access token, or null when AI is not enabled on this server. */
@@ -67,7 +71,7 @@ export type AiCaller =
 
 export interface AiGuardOptions {
   db: Pick<PrismaClient, '$queryRaw'>;
-  /** True when the platform's own Gemini key is configured. BYOK works without it. */
+  /** True when the platform's own model-provider key is configured. BYOK works without it. */
   platformKeyConfigured: () => boolean;
   limits?: { byokPerDay?: number; userPerDay?: number; desktopPerDay?: number; platformPerDay?: number };
   now?: () => Date;

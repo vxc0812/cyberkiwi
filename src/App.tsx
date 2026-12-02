@@ -6,6 +6,7 @@ import { ArticleReaderModal } from './components/ArticleReaderModal';
 import { CreateBlockModal } from './components/CreateBlockModal';
 import { ManageFeedsModal } from './components/ManageFeedsModal';
 import { AICuratorModal } from './components/AICuratorModal';
+import { AIChatModal } from './components/AIChatModal';
 import { SettingsModal } from './components/SettingsModal';
 import { GlobalFeedsModal } from './components/GlobalFeedsModal';
 import { ToastNotificationContainer } from './components/ToastNotificationContainer';
@@ -298,6 +299,7 @@ export default function App() {
   const [isManageFeedsOpen, setIsManageFeedsOpen] = useState<boolean>(false);
   const [isGlobalFeedsOpen, setIsGlobalFeedsOpen] = useState<boolean>(false);
   const [isAICuratorOpen, setIsAICuratorOpen] = useState<boolean>(false);
+  const [isAIChatOpen, setIsAIChatOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [generatingAiBlockId, setGeneratingAiBlockId] = useState<string | null>(null);
 
@@ -554,6 +556,7 @@ export default function App() {
         isManageFeedsOpen ||
         isCreateBlockOpen ||
         isAICuratorOpen ||
+        isAIChatOpen ||
         isGlobalFeedsOpen ||
         isRefreshing ||
         isPullRefreshing
@@ -637,6 +640,7 @@ export default function App() {
     isManageFeedsOpen,
     isCreateBlockOpen,
     isAICuratorOpen,
+    isAIChatOpen,
     isGlobalFeedsOpen,
   ]);
 
@@ -720,6 +724,8 @@ export default function App() {
           setIsGlobalFeedsOpen(false);
         } else if (state.isAICuratorOpen) {
           setIsAICuratorOpen(false);
+        } else if (state.isAIChatOpen) {
+          setIsAIChatOpen(false);
         } else if (searchQuery) {
           setSearchQuery('');
         }
@@ -760,6 +766,7 @@ export default function App() {
     isCreateBlockOpen,
     isGlobalFeedsOpen,
     isAICuratorOpen,
+    isAIChatOpen,
     isSettingsOpen,
     showBookmarksOnly,
     showArchiveOnly,
@@ -772,6 +779,7 @@ export default function App() {
       isCreateBlockOpen,
       isGlobalFeedsOpen,
       isAICuratorOpen,
+      isAIChatOpen,
       isSettingsOpen,
       showBookmarksOnly,
       showArchiveOnly,
@@ -804,6 +812,8 @@ export default function App() {
         setIsGlobalFeedsOpen(false);
       } else if (state.isAICuratorOpen) {
         setIsAICuratorOpen(false);
+      } else if (state.isAIChatOpen) {
+        setIsAIChatOpen(false);
       } else if (state.isSettingsOpen) {
         setIsSettingsOpen(false);
       } else if (state.showBookmarksOnly) {
@@ -1268,6 +1278,7 @@ export default function App() {
         onOpenManageFeeds={() => setIsManageFeedsOpen(true)}
         onOpenGlobalFeeds={() => setIsGlobalFeedsOpen(true)}
         onOpenAICurator={() => setIsAICuratorOpen(true)}
+        onOpenAIChat={() => setIsAIChatOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onToggleBookmarks={() => {
           setShowBookmarksOnly(!showBookmarksOnly);
@@ -1559,6 +1570,14 @@ export default function App() {
         isOpen={isAICuratorOpen}
         onClose={() => setIsAICuratorOpen(false)}
         onBlockCurated={handleSaveBlock}
+        theme={settings.theme}
+        language={settings.language}
+      />
+
+      {/* OpenRouter chat assistant */}
+      <AIChatModal
+        isOpen={isAIChatOpen}
+        onClose={() => setIsAIChatOpen(false)}
         theme={settings.theme}
         language={settings.language}
       />

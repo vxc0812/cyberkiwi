@@ -2,7 +2,7 @@ import express, { Request, Response as ExpressResponse, NextFunction } from 'exp
 import path from 'path';
 import { parseFeedBounded, stripTags } from './server/feedParser';
 import { BYOK_HEADER, configuredAiToken, isWellFormedGeminiKey, requireAiCaller, type AiCaller } from './server/aiGuard';
-import { asRoute, handleCurate, handleSummarize, handleTranslate, handleValidateKey } from './server/aiRoutes';
+import { asRoute, handleAssess, handleChat, handleCurate, handleSummarize, handleTranslate, handleValidateKey } from './server/aiRoutes';
 import { attachSession, principalOf } from './server/auth/middleware';
 import { requireSafeOrigin } from './server/auth/csrf';
 import { createAuthRouter } from './server/auth/routes';
@@ -31,6 +31,7 @@ import { createRawReadApiBoundary } from './server/api/rawReadBoundary';
 import { redactUrlForLog } from './server/http/logRedact';
 import { getPrisma } from './server/db/client';
 import { validateOutboundUrl, safeFetchText } from './server/netSafety';
+import { isOpenRouterConfigured, openRouterChat, openRouterDecide, openRouterGenerate, OPENROUTER_CHAT_MODEL, OPENROUTER_DECISION_MODEL } from './server/openrouter';
 
 // ============================================================================
 // CONFIGURATION & CONSTANTS
@@ -148,6 +149,7 @@ const aiLimiter = rateLimit({
   legacyHeaders: false,
 });
 app.use('/api/gemini/', aiLimiter);
+app.use('/api/ai/', aiLimiter);
 
 // ============================================================================
 // RSS PARSER CONFIGURATION
@@ -281,21 +283,6 @@ function extractImageUrl(item: any, baseUrl: string | undefined, budget: { remai
   }
 
   return src;
-}
-
-// ============================================================================
-// GEMINI CLIENT (SERVER-SIDE ONLY)
-// ============================================================================
-
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    throw new Error('GEMINI_API_KEY not configured on server');
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'CyberKiwi/1.0' } },
-  });
 }
 
 // ============================================================================
@@ -539,25 +526,33 @@ app.get('/api/article/extract', async (req: Request, res: ExpressResponse) => {
   }
 });
 
-// AI routes (Gemini). Each one needs an access token and counts against the daily quota. Inputs are
+// AI routes. Each one needs an access token and counts against the daily quota. Inputs are
 // bounded and feed or user text is delimited as untrusted data (server/aiGuard.ts, server/aiRoutes.ts).
 // AI availability only. Never returns the key itself.
-app.get('/api/gemini/status', (_req: Request, res: ExpressResponse) => {
-  const key = process.env.GEMINI_API_KEY;
+const aiStatus = (_req: Request, res: ExpressResponse) => {
   res.json({
     success: true,
-    configured: Boolean(key && key !== 'MY_GEMINI_API_KEY'),
+    configured: isOpenRouterConfigured(),
+    provider: 'openrouter',
+    chatModel: process.env.OPENROUTER_CHAT_MODEL?.trim() || OPENROUTER_CHAT_MODEL,
+    decisionModel: process.env.OPENROUTER_DECISION_MODEL?.trim() || OPENROUTER_DECISION_MODEL,
     accessRequired: true,
     enabled: configuredAiToken() !== null,
   });
-});
+};
+app.get('/api/ai/status', aiStatus);
+// Compatibility alias for older clients; the response now describes the active OpenRouter provider.
+app.get('/api/gemini/status', aiStatus);
 
-const platformGenerate = (args: any) => getGeminiClient().models.generateContent(args);
+const platformGenerate = (args: any) => openRouterGenerate(args);
 
 /** A model call made with the caller's own key (BYOK). The key is used for this request only. */
 function generateWithKey(userKey: string) {
   return (args: any) =>
-    new GoogleGenAI({ apiKey: userKey, httpOptions: { headers: { 'User-Agent': 'CyberKiwi/1.0' } } }).models.generateContent(args);
+    new GoogleGenAI({ apiKey: userKey, httpOptions: { headers: { 'User-Agent': 'CyberKiwi/1.0' } } }).models.generateContent({
+      ...args,
+      model: 'gemini-2.0-flash',
+    });
 }
 
 /** The model client for this request: the caller's key for BYOK, the platform key otherwise. */
@@ -568,12 +563,49 @@ function generatorFor(res: ExpressResponse) {
 
 const aiGuard = requireAiCaller({
   db,
-  platformKeyConfigured: () => Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'),
+  platformKeyConfigured: isOpenRouterConfigured,
 });
 
-app.post('/api/gemini/summarize', aiGuard, asRoute(handleSummarize, generatorFor, 'summarize'));
-app.post('/api/gemini/curate', aiGuard, asRoute(handleCurate, generatorFor, 'curate block'));
-app.post('/api/gemini/translate', aiGuard, asRoute(handleTranslate, generatorFor, 'translate'));
+const aiSummarize = asRoute(handleSummarize, generatorFor, 'summarize');
+const aiCurate = asRoute(handleCurate, generatorFor, 'curate block');
+const aiTranslate = asRoute(handleTranslate, generatorFor, 'translate');
+const aiChat = async (req: Request, res: ExpressResponse) => {
+  try {
+    const caller = res.locals.aiCaller as AiCaller | undefined;
+    const chat = caller?.kind === 'byok'
+      ? async (args: any) => generateWithKey(caller.userKey)({ model: 'gemini-2.0-flash', contents: args.messages.map((m: any) => `${m.role}: ${m.content}`).join('\n\n'), config: { maxOutputTokens: args.maxTokens } })
+      : openRouterChat;
+    const out = await handleChat(req.body, chat);
+    res.status(out.status).json(out.json);
+  } catch (err: any) {
+    console.error('[AI chat Error]:', err?.message);
+    res.status(500).json({ success: false, error: 'Failed to chat' });
+  }
+};
+const aiAssess = async (req: Request, res: ExpressResponse) => {
+  try {
+    const caller = res.locals.aiCaller as AiCaller | undefined;
+    if (caller?.kind === 'byok') {
+      res.status(400).json({ success: false, error: 'Structured assessment uses the CyberKiwi OpenRouter service key' });
+      return;
+    }
+    const out = await handleAssess(req.body, openRouterDecide);
+    res.status(out.status).json(out.json);
+  } catch (err: any) {
+    console.error('[AI assessment Error]:', err?.message);
+    res.status(500).json({ success: false, error: 'Failed to assess story' });
+  }
+};
+
+app.post('/api/ai/summarize', aiGuard, aiSummarize);
+app.post('/api/ai/curate', aiGuard, aiCurate);
+app.post('/api/ai/translate', aiGuard, aiTranslate);
+app.post('/api/ai/chat', aiGuard, aiChat);
+app.post('/api/ai/assess', aiGuard, aiAssess);
+// Compatibility aliases for older desktop/native clients.
+app.post('/api/gemini/summarize', aiGuard, aiSummarize);
+app.post('/api/gemini/curate', aiGuard, aiCurate);
+app.post('/api/gemini/translate', aiGuard, aiTranslate);
 
 // Key check for BYOK. Rate-limited per signed-in user, or per IP when anonymous. No spend on the platform key.
 const validateLimiter = rateLimit({

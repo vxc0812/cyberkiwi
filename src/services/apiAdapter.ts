@@ -255,12 +255,12 @@ export async function validateRssFeed(url: string): Promise<{ success: boolean; 
 // AI availability (server-side key only). The API key never reaches the client.
 export async function checkServerAiStatus(): Promise<{ valid: boolean; message: string }> {
   try {
-    const res = await fetch(`${getApiBaseUrl()}/api/gemini/status`);
+    const res = await fetch(`${getApiBaseUrl()}/api/ai/status`);
     const data = await res.json();
     if (data?.configured) {
-      return { valid: true, message: 'IA disponível: chave configurada no servidor CyberKiwi.' };
+      return { valid: true, message: `IA disponível via OpenRouter (${data.chatModel || 'modelo configurado'}).` };
     }
-    return { valid: false, message: 'IA indisponível: o servidor CyberKiwi não tem chave Gemini configurada.' };
+    return { valid: false, message: 'IA indisponível: o servidor CyberKiwi não tem chave OpenRouter configurada.' };
   } catch {
     return { valid: false, message: 'Não foi possível contatar o servidor CyberKiwi.' };
   }
@@ -279,13 +279,13 @@ export async function summarizeBlockWithAi(
     const digest = [
       `📌 **Síntese Editorial (${items.length} manchetes):**`,
       ...items.slice(0, 4).map((i) => `• **${i.sourceName}**: ${i.title}`),
-      `\n💡 *Insira sua chave gratuita da Google Gemini em Configurações para resumos analíticos avançados.*`,
+      `\n💡 *Configure o servidor OpenRouter para resumos analíticos avançados.*`,
     ].join('\n');
     return { success: true, summary: digest };
   }
 
   try {
-    const res = await apiFetch('/api/gemini/summarize', {
+    const res = await apiFetch('/api/ai/summarize', {
       method: 'POST',
       headers: await aiAuthHeaders(keyStore),
       body: JSON.stringify({ items, topic, isMultiSourceStory }),
@@ -323,7 +323,7 @@ export async function curateBlockWithAi(userPrompt: string): Promise<{ success: 
   }
 
   try {
-    const res = await apiFetch('/api/gemini/curate', {
+    const res = await apiFetch('/api/ai/curate', {
       method: 'POST',
       headers: await aiAuthHeaders(keyStore),
       body: JSON.stringify({ userPrompt }),
@@ -341,15 +341,56 @@ export async function translateWithAi(title: string, content: string): Promise<{
   if (isNativePlatform() && nativeAiMode({ hasUserKey, apiBase: nativeApiBase() }) === 'fallback') {
     return {
       success: false,
-      error: 'Insira sua chave gratuita da Google Gemini em Configurações para traduzir no Android.',
+      error: 'Configure o servidor OpenRouter para traduzir no Android.',
     };
   }
 
   try {
-    const res = await apiFetch('/api/gemini/translate', {
+    const res = await apiFetch('/api/ai/translate', {
       method: 'POST',
       headers: await aiAuthHeaders(keyStore),
       body: JSON.stringify({ title, content }),
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Falha ao conectar com o servidor.' };
+  }
+}
+
+export interface AiChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export async function chatWithAi(messages: AiChatMessage[]): Promise<{ success: boolean; message?: string; error?: string }> {
+  try {
+    const res = await apiFetch('/api/ai/chat', {
+      method: 'POST',
+      headers: await aiAuthHeaders(),
+      body: JSON.stringify({ messages }),
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Falha ao conectar com o servidor.' };
+  }
+}
+
+export interface StoryAssessment {
+  cybersecurity_relevance?: { type: 'noul'; noul: number; confidence?: number };
+  category?: { type: 'choice'; choice: string; probabilities?: Record<string, number>; confidence?: number };
+  severity?: { type: 'score'; score: number; probabilities?: Record<string, number>; confidence?: number };
+}
+
+export async function assessStoryWithAi(input: {
+  title: string;
+  content: string;
+  sourceName?: string;
+}): Promise<{ success: boolean; assessment?: StoryAssessment; error?: string }> {
+  try {
+    const res = await apiFetch('/api/ai/assess', {
+      method: 'POST',
+      headers: await aiAuthHeaders(),
+      body: JSON.stringify(input),
     });
     return await res.json();
   } catch (err: any) {

@@ -22,11 +22,12 @@ import {
   FileText,
   RefreshCw,
   AlertCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import { NewsItem, NewsStory, AccentColor, ReaderViewMode, ExtractedArticle } from '../types';
 import { getAccent } from '../utils/theme';
 import { SafeImage } from './SafeImage';
-import { summarizeBlockWithAi, translateWithAi, isNativePlatform } from '../services/apiAdapter';
+import { assessStoryWithAi, summarizeBlockWithAi, translateWithAi, isNativePlatform, type StoryAssessment } from '../services/apiAdapter';
 import { fetchFullArticle } from '../services/readabilityService';
 import { shareArticle } from '../services/shareService';
 import { Language, getTranslation } from '../i18n/translations';
@@ -69,6 +70,8 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
   const [translatedText, setTranslatedText] = useState<string | null>(null);
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
+  const [assessment, setAssessment] = useState<StoryAssessment | null>(null);
+  const [isAssessing, setIsAssessing] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [activeSourceIndex, setActiveSourceIndex] = useState<number>(0);
 
@@ -138,6 +141,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     setActiveSourceIndex(0);
     setAiSummary(null);
     setTranslatedText(null);
+    setAssessment(null);
     setIsFocusMode(false);
     setSwipeOffsetX(0);
     setIsAnimating(false);
@@ -344,6 +348,27 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
       showError(t.reader.translationFailed);
     } finally {
       setIsTranslating(false);
+    }
+  };
+
+  // Structured security triage with the OpenRouter Decisions model.
+  const handleAssessStory = async () => {
+    if (!article) return;
+    try {
+      setIsAssessing(true);
+      const content = (viewMode === 'full' && extractedArticle?.textContent)
+        ? extractedArticle.textContent.slice(0, 2500)
+        : displaySnippet;
+      const data = await assessStoryWithAi({ title: displayTitle, content, sourceName: displaySourceName });
+      if (data.success && data.assessment) {
+        setAssessment(data.assessment);
+      } else {
+        showError(data.error || (language === 'pt' ? 'Não foi possível avaliar esta história.' : 'Could not assess this story.'));
+      }
+    } catch {
+      showError(language === 'pt' ? 'Não foi possível avaliar esta história.' : 'Could not assess this story.');
+    } finally {
+      setIsAssessing(false);
     }
   };
 
@@ -725,6 +750,21 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
               <Languages className={`w-4 h-4 ${isTranslating ? 'animate-spin' : ''}`} />
               <span>{isTranslating ? t.reader.translating : t.reader.translate}</span>
             </button>
+
+            {/* Structured threat assessment */}
+            <button
+              type="button"
+              onClick={handleAssessStory}
+              disabled={isAssessing}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-control text-sm font-black border transition-all cursor-pointer ${
+                theme === 'dark'
+                  ? 'bg-neutral-800 border-neutral-700 hover:bg-neutral-700 text-neutral-200'
+                  : 'bg-neutral-100 border-neutral-300 hover:bg-neutral-200 text-neutral-800'
+              }`}
+            >
+              <ShieldCheck className={`w-4 h-4 ${isAssessing ? 'animate-pulse' : ''}`} />
+              <span>{isAssessing ? (language === 'pt' ? 'Avaliando...' : 'Assessing...') : (language === 'pt' ? 'Avaliar risco' : 'Assess risk')}</span>
+            </button>
           </div>
 
           {/* AI Generated Summary Box */}
@@ -749,6 +789,20 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                 {t.reader.translate}:
               </div>
               <div className="whitespace-pre-wrap leading-relaxed">{translatedText}</div>
+            </div>
+          )}
+
+          {assessment && (
+            <div className={`p-4 rounded-card border text-sm leading-relaxed ${theme === 'dark' ? 'border-cyan-500/30 bg-cyan-500/5 text-neutral-200' : 'border-cyan-500/40 bg-cyan-50 text-neutral-900'}`}>
+              <div className="flex items-center gap-2 font-black text-cyan-400 mb-2">
+                <ShieldCheck className="w-4 h-4" />
+                <span>{language === 'pt' ? 'Avaliação estruturada' : 'Structured assessment'}</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <span><strong>{language === 'pt' ? 'Relevância' : 'Relevance'}:</strong> {assessment.cybersecurity_relevance ? `${Math.round(assessment.cybersecurity_relevance.noul * 100)}%` : '—'}</span>
+                <span><strong>{language === 'pt' ? 'Categoria' : 'Category'}:</strong> {assessment.category?.choice?.replace('_', '-') || '—'}</span>
+                <span><strong>{language === 'pt' ? 'Severidade' : 'Severity'}:</strong> {assessment.severity ? `${Math.round(assessment.severity.score + 1)}/4` : '—'}</span>
+              </div>
             </div>
           )}
 
