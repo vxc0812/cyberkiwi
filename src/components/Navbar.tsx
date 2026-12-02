@@ -13,7 +13,8 @@ import {
   Archive,
   Menu,
   X,
-  MessageCircle
+  MessageCircle,
+  LogIn
 } from 'lucide-react';
 import { AppSettings } from '../types';
 import { getAccent } from '../utils/theme';
@@ -29,6 +30,8 @@ interface NavbarProps {
   onOpenGlobalFeeds: () => void;
   onOpenAICurator: () => void;
   onOpenAIChat: () => void;
+  onOpenAuth: () => void;
+  isSignedIn: boolean;
   onOpenSettings: () => void;
   onToggleBookmarks: () => void;
   showBookmarksOnly: boolean;
@@ -56,6 +59,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenGlobalFeeds,
   onOpenAICurator,
   onOpenAIChat,
+  onOpenAuth,
+  isSignedIn,
   onOpenSettings,
   onToggleBookmarks,
   showBookmarksOnly,
@@ -125,6 +130,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [moreOpen]);
   const acc = getAccent(settings.accentColor);
   const t = getTranslation(settings.language);
+  const authLabel = isSignedIn
+    ? settings.language === 'pt' ? 'Conta' : 'Account'
+    : settings.language === 'pt' ? 'Entrar' : 'Sign in';
 
   const categoryTabs = [
     { id: 'vulnerabilities', label: 'Vulnerabilities' },
@@ -277,6 +285,25 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">Chat</span>
+            </button>
+
+            {/* Account */}
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              aria-label={authLabel}
+              aria-haspopup="dialog"
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-card text-sm font-black border transition-all ${
+                isSignedIn
+                  ? `${acc.bgLight} ${acc.borderLight} ${acc.textDark}`
+                  : settings.theme === 'dark'
+                    ? 'bg-neutral-900 border-neutral-700 text-neutral-200 hover:border-amber-500/60 hover:text-amber-300'
+                    : 'bg-neutral-100 border-neutral-300 text-neutral-800 hover:border-amber-500/60'
+              }`}
+              title={authLabel}
+            >
+              <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden lg:inline">{authLabel}</span>
             </button>
 
             {/* Add Dynamic Block Button */}
@@ -513,6 +540,25 @@ export const Navbar: React.FC<NavbarProps> = ({
               ? 'border-neutral-800 bg-[#0d0e12] text-neutral-100'
               : 'border-neutral-200 bg-neutral-100 text-neutral-900 shadow-md'
           }`}>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenAuth();
+                setMobileMenuOpen(false);
+              }}
+              aria-haspopup="dialog"
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-control border font-bold cursor-pointer ${
+                isSignedIn
+                  ? `${acc.bgLight} ${acc.borderLight} ${acc.textDark}`
+                  : settings.theme === 'dark'
+                    ? 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:bg-neutral-800'
+                    : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-200'
+              }`}
+            >
+              <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{authLabel}</span>
+            </button>
+
             <button
               onClick={() => {
                 onOpenAICurator();

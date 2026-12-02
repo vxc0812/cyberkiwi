@@ -7,6 +7,7 @@ import { CreateBlockModal } from './components/CreateBlockModal';
 import { ManageFeedsModal } from './components/ManageFeedsModal';
 import { AICuratorModal } from './components/AICuratorModal';
 import { AIChatModal } from './components/AIChatModal';
+import { AuthModal } from './components/AuthModal';
 import { SettingsModal } from './components/SettingsModal';
 import { GlobalFeedsModal } from './components/GlobalFeedsModal';
 import { ToastNotificationContainer } from './components/ToastNotificationContainer';
@@ -300,6 +301,7 @@ export default function App() {
   const [isGlobalFeedsOpen, setIsGlobalFeedsOpen] = useState<boolean>(false);
   const [isAICuratorOpen, setIsAICuratorOpen] = useState<boolean>(false);
   const [isAIChatOpen, setIsAIChatOpen] = useState<boolean>(false);
+  const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [generatingAiBlockId, setGeneratingAiBlockId] = useState<string | null>(null);
 
@@ -557,6 +559,7 @@ export default function App() {
         isCreateBlockOpen ||
         isAICuratorOpen ||
         isAIChatOpen ||
+        isAuthOpen ||
         isGlobalFeedsOpen ||
         isRefreshing ||
         isPullRefreshing
@@ -641,6 +644,7 @@ export default function App() {
     isCreateBlockOpen,
     isAICuratorOpen,
     isAIChatOpen,
+    isAuthOpen,
     isGlobalFeedsOpen,
   ]);
 
@@ -726,6 +730,8 @@ export default function App() {
           setIsAICuratorOpen(false);
         } else if (state.isAIChatOpen) {
           setIsAIChatOpen(false);
+        } else if (state.isAuthOpen) {
+          setIsAuthOpen(false);
         } else if (searchQuery) {
           setSearchQuery('');
         }
@@ -767,6 +773,7 @@ export default function App() {
     isGlobalFeedsOpen,
     isAICuratorOpen,
     isAIChatOpen,
+    isAuthOpen,
     isSettingsOpen,
     showBookmarksOnly,
     showArchiveOnly,
@@ -780,6 +787,7 @@ export default function App() {
       isGlobalFeedsOpen,
       isAICuratorOpen,
       isAIChatOpen,
+      isAuthOpen,
       isSettingsOpen,
       showBookmarksOnly,
       showArchiveOnly,
@@ -814,6 +822,8 @@ export default function App() {
         setIsAICuratorOpen(false);
       } else if (state.isAIChatOpen) {
         setIsAIChatOpen(false);
+      } else if (state.isAuthOpen) {
+        setIsAuthOpen(false);
       } else if (state.isSettingsOpen) {
         setIsSettingsOpen(false);
       } else if (state.showBookmarksOnly) {
@@ -1279,6 +1289,8 @@ export default function App() {
         onOpenGlobalFeeds={() => setIsGlobalFeedsOpen(true)}
         onOpenAICurator={() => setIsAICuratorOpen(true)}
         onOpenAIChat={() => setIsAIChatOpen(true)}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        isSignedIn={Boolean(user)}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onToggleBookmarks={() => {
           setShowBookmarksOnly(!showBookmarksOnly);
@@ -1580,6 +1592,13 @@ export default function App() {
         onClose={() => setIsAIChatOpen(false)}
         theme={settings.theme}
         language={settings.language}
+      />
+
+      {/* Primary sign-in entry point */}
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        theme={settings.theme}
       />
 
       {/* Global Feeds Recommendations Modal */}
