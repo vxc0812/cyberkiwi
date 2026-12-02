@@ -35,6 +35,8 @@ import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
+import { useAuth } from './auth/AuthContext';
+import { authedFetch } from './services/apiClient';
 
 const STORAGE_KEYS = {
   BLOCKS: 'cyberkiwi_blocks_v1',
@@ -46,6 +48,7 @@ const STORAGE_KEYS = {
 };
 
 export default function App() {
+  const { user } = useAuth();
   // --- Persistent States ---
   const [blocks, setBlocks] = useState<DynamicBlock[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.BLOCKS);
@@ -133,7 +136,14 @@ export default function App() {
   const apiClient = useMemo<CyberkiwiApiClient | null>(() => {
     try {
       const base = configuredApiBaseUrl((import.meta as any).env ?? {}, isNativePlatform());
-      return base === null ? null : createCyberkiwiApiClient({ baseUrl: base });
+      if (base === null) return null;
+      return createCyberkiwiApiClient({
+        baseUrl: base,
+        fetchImpl: (input, init) => {
+          const url = new URL(String(input), typeof window === 'undefined' ? 'http://localhost' : window.location.origin);
+          return authedFetch(`${url.pathname}${url.search}`, init);
+        },
+      });
     } catch (err) {
       // A misconfigured URL must not break the app: fall back to the local adapter.
       console.error('[CyberKiwi API] disabled:', (err as Error).message);
@@ -401,7 +411,7 @@ export default function App() {
 
   // --- Per-block server queries: each dashboard block asks for the stories it needs ---
   const loadBlockStories = useCallback(async () => {
-    if (!apiClient) return;
+    if (!apiClient || !user) return;
     const generation = ++blockRequestGenRef.current;
     const failures: string[] = [];
     const results = await Promise.all(
@@ -428,18 +438,18 @@ export default function App() {
     if (failures.length > 0) {
       addToast({ title: 'CyberKiwi', message: describeApiError(failures[0]), type: 'warning' });
     }
-  }, [apiClient, blocks, addToast]);
+  }, [apiClient, blocks, addToast, user]);
 
   // --- Source health from the server: decides why a block is empty ---
   const loadSourceHealth = useCallback(async () => {
-    if (!apiClient) return;
+    if (!apiClient || !user) return;
     try {
       const health = await apiClient.getFeedHealth();
       setSourceHealth(health.items);
     } catch {
       // Keep the previous health. Empty blocks then fall back to the generic "no matching stories".
     }
-  }, [apiClient]);
+  }, [apiClient, user]);
 
   /**
    * Explains an empty block. "No active sources" and "all sources failing" are different problems
@@ -451,7 +461,10 @@ export default function App() {
 
   // --- CyberKiwi server stories (when VITE_CYBERKIWI_API_BASE_URL is configured) ---
   const fetchStoriesFromServer = useCallback(async () => {
-    if (!apiClient) return;
+    if (!apiClient || !user) {
+      setApiStatus({ state: 'idle' });
+      return;
+    }
     setIsRefreshing(true);
     setApiStatus({ state: 'loading' });
     try {
@@ -474,7 +487,7 @@ export default function App() {
     } finally {
       setIsRefreshing(false);
     }
-  }, [apiClient, applyIncomingItems, addToast]);
+  }, [apiClient, applyIncomingItems, addToast, user]);
 
   const loadMoreStories = useCallback(async () => {
     if (!apiClient || !storiesHasMore || !storiesCursor) return;

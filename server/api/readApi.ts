@@ -42,6 +42,7 @@ const ERROR_STATUS: Record<ApiErrorCode, number> = {
   invalid_feed_id: 400,
   invalid_status: 400,
   invalid_filter: 400,
+  method_not_allowed: 405,
   not_found: 404,
   unauthorized: 401,
   store_unavailable: 503,
@@ -58,6 +59,7 @@ const ERROR_MESSAGE: Record<ApiErrorCode, string> = {
     'minEpss must be a decimal from 0 to 1; kev must be true; cve must look like CVE-2024-1234; ' +
     'technique must look like T1190 or T1059.001; severity must be critical, high, medium, low or none; ' +
     'vendor must be a lower-case slug such as microsoft',
+  method_not_allowed: 'read API endpoints accept GET requests only',
   not_found: 'resource not found',
   unauthorized: 'missing or invalid credentials',
   store_unavailable: 'content store is temporarily unavailable',
@@ -407,7 +409,11 @@ export function createReadApi(db: PrismaClient, options: ReadApiOptions = {}): R
 
   router.use((req, res, next) => {
     // Operator data and its auth errors are never cached (report F29). Public reads may be briefly cached.
-    res.setHeader('Cache-Control', req.path.startsWith('/ingestion') ? 'no-store' : 'private, max-age=30');
+    res.setHeader(
+      'Cache-Control',
+      req.path.startsWith('/ingestion') ? 'no-store' : 'private, max-age=30, stale-while-revalidate=30'
+    );
+    res.setHeader('Vary', 'Origin, Cookie, Authorization');
     next();
   });
 

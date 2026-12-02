@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import type { Server } from 'node:http';
 import { createRawReadApiBoundary, rawReadApiConfig } from '../server/api/rawReadBoundary';
+import { PRINCIPAL_LOCAL } from '../server/auth/middleware';
 import { createEnrichmentStatsRouter } from '../server/enrichment/stats';
 
 let failures = 0;
@@ -54,6 +55,62 @@ async function main(): Promise<void> {
           error: { code: 'not_found', message: 'resource not found' },
         });
       }
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  await check('enabled raw reads require a signed-in principal', async () => {
+    const app = express();
+    app.use('/api/v1', createRawReadApiBoundary({} as any, {
+      NODE_ENV: 'production',
+      PUBLIC_BRIEFING_DEPLOYMENT: 'false',
+      ENABLE_RAW_READ_API: 'true',
+    }));
+    const server: Server = await new Promise((resolve) => {
+      const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    });
+    try {
+      const { port } = server.address() as { port: number };
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/stories`);
+      assert.equal(response.status, 401);
+      assert.deepEqual(await response.json(), {
+        success: false,
+        error: { code: 'unauthorized', message: 'missing or invalid credentials' },
+      });
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  await check('enabled raw reads serve bounded content to a signed-in principal', async () => {
+    const app = express();
+    app.use((req, res, next) => {
+      res.locals[PRINCIPAL_LOCAL] = {
+        sessionId: 'session',
+        userId: 'user',
+        email: 'user@example.com',
+        role: 'USER',
+        kind: 'WEB',
+        csrfHash: null,
+      };
+      next();
+    });
+    app.use('/api/v1', createRawReadApiBoundary({ story: { findMany: async () => [] } } as any, {
+      NODE_ENV: 'production',
+      PUBLIC_BRIEFING_DEPLOYMENT: 'false',
+      ENABLE_RAW_READ_API: 'true',
+    }));
+    const server: Server = await new Promise((resolve) => {
+      const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    });
+    try {
+      const { port } = server.address() as { port: number };
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/stories?limit=50`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'private, max-age=30, stale-while-revalidate=30');
+      assert.equal(response.headers.get('vary'), 'Origin, Cookie, Authorization');
+      assert.deepEqual(await response.json(), { success: true, items: [], nextCursor: null, hasMore: false });
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

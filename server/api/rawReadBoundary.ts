@@ -1,6 +1,8 @@
 import { Router, type Request, type Response } from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import type { PrismaClient } from '../../generated/prisma/client';
-import { createReadApi } from './readApi';
+import { createReadApi, sendError } from './readApi';
+import { principalOf } from '../auth/middleware';
 
 export interface RawReadApiEnvironment {
   NODE_ENV?: string;
@@ -13,6 +15,9 @@ export interface RawReadApiConfig {
   enabled: boolean;
   publicBriefingDeployment: boolean;
 }
+
+const READ_API_WINDOW_MS = 60 * 1000;
+const READ_API_MAX_REQUESTS = 60;
 
 function asBoolean(value: string | undefined): boolean | undefined {
   if (value === undefined) return undefined;
@@ -49,6 +54,35 @@ export function createRawReadApiBoundary(
   const config = rawReadApiConfig(env);
 
   if (config.enabled) {
+    // The global API limiter protects anonymous traffic by IP. This second limiter keys authenticated
+    // reads by user, so one signed-in user's burst cannot consume another user's quota behind a proxy.
+    router.use(rateLimit({
+      windowMs: READ_API_WINDOW_MS,
+      max: READ_API_MAX_REQUESTS,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: (req, res) => {
+        const principal = principalOf(res);
+        return principal ? `read-user:${principal.userId}` : `read-ip:${ipKeyGenerator(req.ip || 'unknown')}`;
+      },
+      message: { success: false, error: { code: 'rate_limited', message: 'Too many read requests, please slow down' } },
+    }));
+    router.use((_req: Request, res: Response, next) => {
+      if (!principalOf(res)) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(401).json({ success: false, error: { code: 'unauthorized', message: 'missing or invalid credentials' } });
+        return;
+      }
+      next();
+    });
+    router.use((req: Request, res: Response, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.setHeader('Allow', 'GET, HEAD');
+        sendError(res, 'method_not_allowed');
+        return;
+      }
+      next();
+    });
     router.use(createReadApi(db, { adminToken: env.ADMIN_TOKEN || undefined }));
   } else {
     router.use((_req: Request, res: Response) => {

@@ -13,6 +13,7 @@ export type ApiErrorCode =
   | 'invalid_feed_id'
   | 'invalid_status'
   | 'invalid_filter'
+  | 'method_not_allowed'
   | 'not_found'
   | 'unauthorized'
   | 'store_unavailable';

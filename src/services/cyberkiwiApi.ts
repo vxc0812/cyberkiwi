@@ -51,7 +51,7 @@ export function parseApiBaseUrl(raw: string): string {
 export interface ApiClientOptions {
   /** Result of parseApiBaseUrl. Empty string means same-origin requests. */
   baseUrl: string;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
   timeoutMs?: number;
 }
 
@@ -84,6 +84,7 @@ export function createCyberkiwiApiClient(options: ApiClientOptions): CyberkiwiAp
     try {
       res = await fetchFn(`${base}${path}`, {
         headers: { Accept: 'application/json' },
+        credentials: 'include',
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
@@ -161,6 +162,8 @@ export function describeApiError(code: string): string {
       return 'Could not reach CyberKiwi. Showing saved stories.';
     case 'store_unavailable':
       return 'CyberKiwi content is temporarily unavailable. Showing saved stories.';
+    case 'unauthorized':
+      return 'Sign in to load CyberKiwi stories.';
     case 'bad_response':
     case 'http_error':
       return 'CyberKiwi returned an unexpected response. Showing saved stories.';
