@@ -42,7 +42,7 @@ export function isPublicBriefingRequest(req: Request): boolean {
 /**
  * Raw ingestion clusters are never mounted implicitly. Local development opts
  * in through the dev launcher; internal deployments must set the flag directly.
- * Public deployments remain protected by the separate deployment guard.
+ * Anonymous production traffic is limited to the bounded public headline route.
  */
 export function rawReadApiConfig(env: RawReadApiEnvironment = process.env): RawReadApiConfig {
   const isProduction = env.NODE_ENV === 'production';
@@ -55,9 +55,9 @@ export function rawReadApiConfig(env: RawReadApiEnvironment = process.env): RawR
 }
 
 /**
- * Mounts the raw read API only for an explicitly non-public deployment. The
- * fallback is deliberately JSON 404s so the production SPA does not turn an
- * accidental raw API request into an HTML 200 response.
+ * Mounts the read API only when explicitly enabled. The fallback is deliberately
+ * JSON 404s so the production SPA does not turn an accidental raw API request
+ * into an HTML 200 response.
  */
 export function createRawReadApiBoundary(
   db: PrismaClient,
