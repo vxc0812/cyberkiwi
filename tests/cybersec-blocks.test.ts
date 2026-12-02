@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { CYBERSEC_DEFAULT_BLOCKS, migrateCybersecBlocks } from '../src/data/cybersecBlocks';
+import { CYBERSEC_DEFAULT_FEEDS } from '../src/data/cybersecFeeds';
 
 const categories = new Set(CYBERSEC_DEFAULT_BLOCKS.map((block) => block.categoryFilter));
 for (const category of ['cloud', 'privacy']) {
   assert.ok(categories.has(category), `default dashboard includes ${category}`);
+  assert.ok(CYBERSEC_DEFAULT_FEEDS.some((feed) => feed.category === category), `catalog includes a ${category} feed`);
 }
 
 const migrated = migrateCybersecBlocks([

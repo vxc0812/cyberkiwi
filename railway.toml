@@ -4,7 +4,7 @@ buildCommand = "npm run db:generate && npm run build"
 
 [deploy]
 startCommand = "npm run start"
-preDeployCommand = "npm run db:deploy"
+preDeployCommand = "npm run db:deploy && npm run db:seed"
 healthcheckPath = "/health"
 healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"

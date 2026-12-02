@@ -147,10 +147,6 @@ const DISABLED: ReadonlyArray<{ url: string; reason: string }> = [
     reason: 'Returns HTTP 404. Replace with a working DevSecOps source.',
   },
   {
-    url: 'https://www.privacyguides.org/feed.xml',
-    reason: 'Returns HTTP 404. Replace with a working privacy source.',
-  },
-  {
     url: 'https://www.enisa.europa.eu/rss.xml',
     reason: 'Returns HTTP 404. Find the current ENISA feed.',
   },
