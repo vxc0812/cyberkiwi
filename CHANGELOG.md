@@ -85,7 +85,7 @@ Findings come from the Claude Security scan `CLAUDE-SECURITY-20261116-005326` (5
   - Full compatibility with the universal RSS subscription standard (`.opml` / `.xml`), enabling seamless migration to and from **Feedly**, **Inoreader**, **NetNewsWire**, **Pocket**, and **Google Reader** archives.
   - **Hierarchical Category Folders:** Automatically groups feeds into topic folders (`Technology`, `Brazil News`, `Finance & Markets`, `Sports`, `Entertainment & Gaming`, etc.) on export and reconstructs them during import.
   - **Defensive Dual-Engine Parser:** Browser-native high-speed parsing via `DOMParser` paired with a zero-dependency regex fallback for Node.js / test environments.
-  - **Smart Category Normalization:** Semantic keyword matching (`normalizeCategory`) to accurately categorize imported feeds into Radar RSS Bento buckets.
+  - **Smart Category Normalization:** Semantic keyword matching (`normalizeCategory`) to accurately categorize imported feeds into CyberKiwi topic buckets.
   - **In-App Hub & Immediate Feedback:** 4-action action bar in `ManageFeedsModal` distinguishing universal OPML from full JSON backups, with deduplication counts and real-time toast alerts.
 - **🦀 Ultra-Lightweight Rust & Tauri 2.0 Desktop Target:**
   - Added standalone native desktop build using **Rust 1.99** and **Tauri 2.0**, operating in parallel with the Electron desktop app.
@@ -95,7 +95,7 @@ Findings come from the Claude Security scan `CLAUDE-SECURITY-20261116-005326` (5
   - **80% Fewer OS Processes:** Runs with only 2 processes (native Rust runtime + system WebKitGTK / WebView2) vs 10 child processes in Electron.
   - New developer scripts: `npm run desktop:tauri` and `npm run build:tauri`.
 - **🎨 Authentic Brand Icon Standardization:**
-  - Renamed Tauri binary and crate to `radar-rss` and fixed GNOME Linux desktop integration with dedicated `.desktop` launcher and hicolor theme icon registrations.
+  - Renamed Tauri binary and crate to `cyberkiwi` and fixed GNOME Linux desktop integration with dedicated `.desktop` launcher and hicolor theme icon registrations.
   - Synchronized high-resolution concentric radar icon across all platforms (`public/icon.png`, `build/icon.ico`, `src-tauri/icons/`).
 - **🧪 Comprehensive Automated Testing & Visual Verification Suite:**
   - Automated unit test suite via `npm test` verifying clustering algorithms, OPML roundtrips, and full article readability extraction with **100% pass rate (35/35 tests)**.
@@ -113,8 +113,8 @@ Findings come from the Claude Security scan `CLAUDE-SECURITY-20261116-005326` (5
 ### 🚀 Highlights & Major Features
 - **🪟 Full Windows Desktop Experience (Electron Integration):**
   - **System Tray & Background Mode:** Minimize to system tray on close, quick context menu (Refresh Feeds, Auto-start toggle, Minimize toggle, Check for Updates, Quit), and single/double-click restore.
-  - **Native Windows Notifications:** Registered `AppUserModelId` (`com.dznasscmd.radarrss`) with Start Menu shortcut linking for rich Action Center alerts with click-to-open article navigation and taskbar alert flashing (`flashFrame`).
-  - **Multi-Resolution Windows Icons:** Full `.ico` generation with 7 standard sizes (16, 24, 32, 48, 64, 128, 256 px) sampled from the official Radar RSS design with bicubic filtering, preventing Electron icon fallbacks.
+  - **Native Windows Notifications:** Registered `AppUserModelId` (`com.cyberkiwi.client`) with Start Menu shortcut linking for rich Action Center alerts with click-to-open article navigation and taskbar alert flashing (`flashFrame`).
+  - **Multi-Resolution Windows Icons:** Full `.ico` generation with 7 standard sizes (16, 24, 32, 48, 64, 128, 256 px) sampled from the official CyberKiwi design with bicubic filtering, preventing Electron icon fallbacks.
   - **Window State Persistence:** Automatically remembers dimensions, position, and maximized state with multi-monitor disconnect safety fallback.
   - **Desktop Keyboard Shortcuts:** <kbd>F5</kbd>/<kbd>Ctrl+R</kbd> (smooth feed refresh), <kbd>Ctrl+F</kbd> (global search focus), <kbd>Ctrl+,</kbd> (settings), <kbd>Ctrl+B</kbd> (bookmarks), <kbd>Ctrl+N</kbd> (new block), <kbd>Ctrl+D</kbd> (theme toggle), <kbd>Esc</kbd> (close modal/cancel search).
   - **Native Context Menu:** Right-click context menus for text input editing, Google search on selection, and external link handling.
@@ -154,7 +154,7 @@ Findings come from the Claude Security scan `CLAUDE-SECURITY-20261116-005326` (5
 
 ### 📱 Android & Native Mobile Stability
 - **Google Gemini AI Direct API Fix & Key Validation:** Fixed model identifier from non-existent `gemini-2.5-flash`/`gemini-3.6-flash` to official `gemini-2.0-flash` (with fallback to `gemini-1.5-flash`), migrated mobile network calls to native `CapacitorHttp` to eliminate WebView restrictions, and added interactive "Validar Chave" button with instant visual status feedback and direct link to obtain a free API key in Settings.
-- **Native Android System Notifications (`@capacitor/local-notifications`):** Integrated native system notifications for Android (status bar & heads-up shade alerts), configuring high-importance notification channel (`radar_rss_news`), Android 13+ `POST_NOTIFICATIONS` runtime permission, deep link to article on tap, and permission status indicators in Settings.
+- **Native Android System Notifications (`@capacitor/local-notifications`):** Integrated native system notifications for Android (status bar & heads-up shade alerts), configuring a high-importance notification channel, Android 13+ `POST_NOTIFICATIONS` runtime permission, deep link to article on tap, and permission status indicators in Settings.
 - **Native Android CORS Bypass (`CapacitorHttp`):** Integrated native HTTP request handling via `@capacitor/core` to directly fetch RSS/Atom feeds, eliminating browser CORS blocking on external news feeds without proxy dependence.
 - **Resilient Mobile Timeout & User-Agent:** Increased feed connection and read timeout to 10–15s to handle high-latency cellular networks (3G/4G/5G), and configured realistic Android mobile User-Agent.
 - **Enhanced Atom & Dublin Core Feed Parser:** Fixed `<link rel="alternate">` retrieval and added support for `<id>` and `<dc:date>` in client-side XML parser.
@@ -195,7 +195,7 @@ Findings come from the Claude Security scan `CLAUDE-SECURITY-20261116-005326` (5
 ## [0.0.5] (Beta) - 2026-08-30
 
 ### 🚀 Highlights & Major Improvements
-- **⚡ Instant App Startup (< 50ms):** Implemented an offline-first stale-while-revalidate caching engine (`radar_rss_cached_articles_v1`). The app now renders headlines, hero images, and breaking news immediately upon launch, updating seamlessly in the background without blocking the UI.
+- **⚡ Instant App Startup (< 50ms):** Implemented an offline-first stale-while-revalidate caching engine for cached articles. The app now renders headlines, hero images, and breaking news immediately upon launch, updating seamlessly in the background without blocking the UI.
 - **👈👉 Fluid Swipe Story Navigation:** Users can now swipe horizontally (Left-to-Right / Right-to-Left) or click navigation arrows in the Story Reader to effortlessly browse through news articles, complete with smooth slide animations and haptic feedback.
 - **🖼️ Universal RSS Image Loading:** Removed CORS preflight restrictions on news CDN images, added an intelligent cached proxy fallback (`weserv`), HTML entity decoding (`&lt;img ...&gt;`), and support for modern lazy-load image attributes (`data-src`, `srcset`, `media:group`). Added thumbnail previews across all modular block layouts.
 - **💼 Robust Standalone Portable Executable:** Fixed asset path resolution and single-instance locks in portable `.exe` builds when launched from arbitrary folders (e.g., Downloads, USB drives).
@@ -272,7 +272,7 @@ Findings come from the Claude Security scan `CLAUDE-SECURITY-20261116-005326` (5
 ## [1.0.0] - 2026-07-30
 
 ### Added
-- Initial release of Radar RSS aggregator.
+- Initial release of CyberKiwi aggregator.
 - Real-time news monitoring across major international and regional portals.
 
 ---

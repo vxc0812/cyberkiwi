@@ -12,7 +12,7 @@ const dotenv = require('dotenv');
 // Set Application User Model ID and Name for Windows notifications and taskbar
 app.setName('CyberKiwi');
 if (process.platform === 'win32') app.setAppUserModelId('com.cyberkiwi.client');
-if (process.platform === 'linux') app.setDesktopName('radar-rss.desktop');
+if (process.platform === 'linux') app.setDesktopName('cyberkiwi.desktop');
 const { createAutoStart } = require('./autostart.cjs');
 const autoStart = createAutoStart(app);
 const { normalizeExternalUrl } = require('./externalUrl.cjs');

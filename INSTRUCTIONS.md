@@ -1,4 +1,4 @@
-# Radar RSS — Development & Release Manual
+# CyberKiwi — Development & Release Manual
 
 Comprehensive guide for local development, building Windows executables, compiling the Android APK, and publishing updates via GitHub Releases.
 
@@ -20,7 +20,7 @@ Real-time dynamic RSS news reader featuring customizable modular blocks, interna
 ### Folder Structure
 
 ```
-RadarRSS/
+CyberKiwi/
 ├── android/                 ← Native Android Capacitor project
 ├── electron/main.cjs        ← Desktop window & auto-updater logic
 ├── scripts/
@@ -42,9 +42,9 @@ RadarRSS/
 | Item | Location |
 |---|---|
 | Source Code | Project root directory |
-| Windows Installer | `release\Radar RSS Setup X.Y.Z.exe` |
-| Windows Portable | `release\Radar RSS X.Y.Z.exe` |
-| Unpacked Windows Binary | `release\win-unpacked\Radar RSS.exe` |
+| Windows Installer | `release\CyberKiwi Setup X.Y.Z.exe` |
+| Windows Portable | `release\CyberKiwi X.Y.Z.exe` |
+| Unpacked Windows Binary | `release\win-unpacked\CyberKiwi.exe` |
 | Android Debug APK | `android\app\build\outputs\apk\debug\app-debug.apk` |
 | Gemini API Key | `.env.local` (development) / `.env` next to `.exe` (production) |
 
@@ -88,8 +88,8 @@ Output generated inside `release\`:
 
 | File | Type |
 |---|---|
-| `Radar RSS Setup X.Y.Z.exe` | **NSIS Installer** — Recommended (supports background auto-updates) |
-| `Radar RSS X.Y.Z.exe` | **Portable Executable** — Runs standalone without installation |
+| `CyberKiwi Setup X.Y.Z.exe` | **NSIS Installer** — Recommended (supports background auto-updates) |
+| `CyberKiwi X.Y.Z.exe` | **Portable Executable** — Runs standalone without installation |
 
 ---
 
@@ -115,7 +115,7 @@ Output generated inside `release\`:
 The installed Windows desktop app checks for updates automatically upon opening. To release a new version:
 
 ### 6.1. One-time Setup
-1. Ensure the repository name matches in `package.json` under `build.publish` (`dznass-cmd/RadarRSS`).
+1. Ensure the repository name matches in `package.json` under `build.publish` (`vxc0812/cyberkiwi`).
 2. Export your GitHub Personal Access Token in PowerShell:
    ```powershell
    $env:GH_TOKEN="ghp_..."

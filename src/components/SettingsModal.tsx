@@ -130,7 +130,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const success = await sendNativeNotification({
       title: t.toast.testTitle,
       body: t.toast.testMessage,
-      id: 'radar-rss-test-' + Date.now(),
+        id: 'cyberkiwi-test-' + Date.now(),
       imageUrl: 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=120&q=80',
     });
 

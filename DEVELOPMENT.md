@@ -199,7 +199,7 @@ privacy, crypto, cert, bugbounty, podcasts
 
 ## Phase 0 Checklist (Foundation - Current Sprint)
 
-- [x] Fork RadarRSS → `cyberkiwi-client` repo
+- [x] CyberKiwi client repository established
 - [x] `npx cap add ios` + `npx cap add android` + Xcode/Android Studio config
 - [x] Configure `capacitor.config.ts` for CyberKiwi identity
 - [x] Update `Info.plist` permissions

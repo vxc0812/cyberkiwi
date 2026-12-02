@@ -4,8 +4,8 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'radarrss-smoke-'));
-const child = spawn(path.resolve('release/linux-unpacked/radar-rss'), ['--user-data-dir=' + profile], {
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberkiwi-smoke-'));
+const child = spawn(path.resolve('release/linux-unpacked/cyberkiwi'), ['--user-data-dir=' + profile], {
   env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -13,7 +13,7 @@ let output = '';
 let stopping = false;
 let debug = '';
 const poll = setInterval(() => {
-  try { debug = fs.readFileSync(path.join(profile, 'radar-debug.log'), 'utf8'); } catch (_) {}
+  try { debug = fs.readFileSync(path.join(profile, 'cyberkiwi-debug.log'), 'utf8'); } catch (_) {}
   verify();
 }, 200);
 const timer = setTimeout(() => finish(new Error('Packaged application did not load within 45 seconds')), 45000);
