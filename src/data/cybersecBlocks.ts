@@ -3,9 +3,8 @@ import { DynamicBlock } from '../types';
 export const CYBERSEC_DEFAULT_BLOCKS: DynamicBlock[] = [
   {
     id: 'breaking-vulns',
-    title: '🔴 Critical Vulnerabilities (Last 24h)',
+    title: 'Urgent security updates',
     categoryFilter: 'vulnerabilities',
-    filterKeyword: 'critical|CVSS 9|CVSS 10|zero-day|0-day|RCE|remote code execution',
     layout: 'hero',
     itemCount: 5,
     autoRefreshSec: 300,
@@ -14,125 +13,68 @@ export const CYBERSEC_DEFAULT_BLOCKS: DynamicBlock[] = [
   },
   {
     id: 'vendor-patches',
-    title: '🪟 Vendor Security Advisories',
+    title: 'Updates from companies you use',
     categoryFilter: 'vendor-advisories',
     layout: 'grid',
-    itemCount: 8,
+    itemCount: 6,
     autoRefreshSec: 600,
     isPinned: true,
     accentColor: 'blue',
   },
   {
-    id: 'threat-intel',
-    title: '🕵️ Threat Intelligence & APT Reports',
-    categoryFilter: 'threat-intel',
-    layout: 'compact',
+    id: 'sec-news',
+    title: 'Latest security news',
+    categoryFilter: 'news',
+    layout: 'ticker',
     itemCount: 10,
-    autoRefreshSec: 900,
-    accentColor: 'purple',
-  },
-  {
-    id: 'exploit-dev',
-    title: '💣 Exploit Development & PoCs',
-    categoryFilter: 'exploits',
-    layout: 'list',
-    itemCount: 8,
-    autoRefreshSec: 1800,
+    autoRefreshSec: 300,
     accentColor: 'orange',
   },
   {
-    id: 'malware-analysis',
-    title: '🦠 Malware Analysis & Campaigns',
-    categoryFilter: 'malware',
-    layout: 'media-wall',
-    itemCount: 8,
-    autoRefreshSec: 1800,
-    accentColor: 'emerald',
-  },
-  {
-    id: 'sec-news',
-    title: '📰 Security News Headlines',
-    categoryFilter: 'news',
-    layout: 'ticker',
-    itemCount: 15,
-    autoRefreshSec: 300,
-    accentColor: 'cyan',
-  },
-  {
     id: 'cloud-security',
-    title: '☁️ Cloud Security',
+    title: 'Cloud & work tools',
     categoryFilter: 'cloud',
     layout: 'grid',
     itemCount: 6,
     autoRefreshSec: 1800,
-    accentColor: 'amber',
-  },
-  {
-    id: 'iot-security',
-    title: '📡 IoT Security',
-    categoryFilter: 'iot',
-    feedIds: ['iotsec'],
-    layout: 'grid',
-    itemCount: 6,
-    autoRefreshSec: 1800,
-    accentColor: 'amber',
-  },
-  {
-    id: 'appsec',
-    title: '🛡️ Application Security',
-    categoryFilter: 'appsec',
-    layout: 'list',
-    itemCount: 8,
-    autoRefreshSec: 1800,
     accentColor: 'blue',
   },
   {
-    id: 'devsecops',
-    title: '⚙️ DevSecOps',
-    categoryFilter: 'devsecops',
-    layout: 'list',
-    itemCount: 8,
-    autoRefreshSec: 1800,
-    accentColor: 'purple',
-  },
-  {
     id: 'privacy',
-    title: '🔒 Privacy & Data Protection',
+    title: 'Privacy & accounts',
     categoryFilter: 'privacy',
     layout: 'list',
-    itemCount: 8,
+    itemCount: 6,
     autoRefreshSec: 1800,
     accentColor: 'emerald',
   },
   {
-    id: 'cert-alerts',
-    title: '🇺🇸 CERT/CSIRT Official Alerts',
-    categoryFilter: 'cert',
-    layout: 'compact',
-    itemCount: 10,
-    autoRefreshSec: 600,
-    isPinned: true,
+    id: 'malware-analysis',
+    title: 'Scams, malware & attacks',
+    categoryFilter: 'malware',
+    layout: 'media-wall',
+    itemCount: 6,
+    autoRefreshSec: 1800,
     accentColor: 'red',
   },
-  {
-    id: 'bug-bounty',
-    title: '🎁 Bug Bounty & VDP Updates',
-    categoryFilter: 'bugbounty',
-    layout: 'list',
-    itemCount: 6,
-    autoRefreshSec: 3600,
-    accentColor: 'pink',
-  },
-  {
-    id: 'podcasts',
-    title: '🎧 Security Podcasts',
-    categoryFilter: 'podcasts',
-    layout: 'hero',
-    itemCount: 4,
-    autoRefreshSec: 86400,
-    accentColor: 'violet',
-  },
 ];
+
+const LEGACY_DEFAULT_BLOCK_IDS = new Set([
+  'breaking-vulns',
+  'vendor-patches',
+  'threat-intel',
+  'exploit-dev',
+  'malware-analysis',
+  'sec-news',
+  'cloud-security',
+  'iot-security',
+  'appsec',
+  'devsecops',
+  'privacy',
+  'cert-alerts',
+  'bug-bounty',
+  'podcasts',
+]);
 
 /**
  * Updates saved pre-beta dashboards without discarding user-created blocks.
@@ -142,6 +84,12 @@ export const CYBERSEC_DEFAULT_BLOCKS: DynamicBlock[] = [
  */
 export function migrateCybersecBlocks(blocks: DynamicBlock[]): DynamicBlock[] {
   if (!blocks.some((block) => block.id === 'breaking-vulns')) return blocks;
+
+  // Replace the untouched pre-beta catalog with the calmer daily dashboard.
+  // Any custom block keeps the user's existing dashboard intact.
+  if (blocks.length >= 10 && blocks.every((block) => LEGACY_DEFAULT_BLOCK_IDS.has(block.id))) {
+    return CYBERSEC_DEFAULT_BLOCKS;
+  }
 
   const migrated = blocks.flatMap((block) => {
     if (block.id !== 'cloud-iot') return [block];
@@ -163,8 +111,28 @@ export function migrateCybersecBlocks(blocks: DynamicBlock[]): DynamicBlock[] {
     ];
   });
   const existingCategories = new Set(migrated.map((block) => block.categoryFilter));
-  const missingCoverage = CYBERSEC_DEFAULT_BLOCKS.filter((block) =>
-    ['appsec', 'devsecops', 'privacy'].includes(block.categoryFilter ?? '') &&
+  const legacyCoverageBlocks: DynamicBlock[] = [
+    {
+      id: 'appsec',
+      title: 'Application security',
+      categoryFilter: 'appsec',
+      layout: 'list',
+      itemCount: 8,
+      autoRefreshSec: 1800,
+      accentColor: 'blue',
+    },
+    {
+      id: 'devsecops',
+      title: 'Safe development tools',
+      categoryFilter: 'devsecops',
+      layout: 'list',
+      itemCount: 8,
+      autoRefreshSec: 1800,
+      accentColor: 'purple',
+    },
+    CYBERSEC_DEFAULT_BLOCKS.find((block) => block.categoryFilter === 'privacy')!,
+  ];
+  const missingCoverage = legacyCoverageBlocks.filter((block) =>
     !existingCategories.has(block.categoryFilter)
   );
 

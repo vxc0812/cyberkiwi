@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { CYBERSEC_DEFAULT_BLOCKS, migrateCybersecBlocks } from '../src/data/cybersecBlocks';
 
 const categories = new Set(CYBERSEC_DEFAULT_BLOCKS.map((block) => block.categoryFilter));
-for (const category of ['cloud', 'iot', 'appsec', 'devsecops', 'privacy']) {
+for (const category of ['cloud', 'privacy']) {
   assert.ok(categories.has(category), `default dashboard includes ${category}`);
 }
 

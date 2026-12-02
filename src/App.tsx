@@ -1264,16 +1264,25 @@ export default function App() {
     }
   };
 
+  const t = getTranslation(settings.language);
+  const statusTime = lastUpdated
+    ? new Intl.DateTimeFormat(settings.language === 'pt' ? 'pt-BR' : 'en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+      }).format(lastUpdated)
+    : null;
+  const displayedStoryCount = apiClient && serverStories ? serverStories.length : allNewsItems.length;
+
   return (
     <div className={`min-h-screen transition-colors duration-200 font-sans relative ${settings.theme === 'dark' ? 'bg-[#0a0b0e] text-neutral-100' : 'bg-neutral-100 text-neutral-900'
       }`}>
 
-      {/* Ambient background glow in dark mode */}
-      {settings.theme === 'dark' && (
-        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-30">
-          <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-gradient-to-b from-amber-500/10 via-amber-500/5 to-transparent blur-3xl" />
-        </div>
-      )}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-control focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-bold focus:text-neutral-900 focus:shadow-lg"
+      >
+        {t.nav.skipToContent}
+      </a>
 
       {/* Top Navbar */}
       <Navbar
@@ -1348,7 +1357,7 @@ export default function App() {
       )}
 
       {/* Main Content Dashboard */}
-      <main className="max-w-[1680px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main id="main-content" className="max-w-[1680px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
         {/* Archive View Header Banner */}
         {showArchiveOnly && (
@@ -1491,6 +1500,11 @@ export default function App() {
                   bookmarkedIds={bookmarkedIds}
                   archivedIds={archivedArticleIds}
                   onToggleArchive={handleToggleArchiveItem}
+                  onOpenCreateBlock={() => {
+                    setEditingBlock(null);
+                    setIsCreateBlockOpen(true);
+                  }}
+                  onOpenManageFeeds={() => setIsManageFeedsOpen(true)}
                   language={settings.language}
                 />
               );
@@ -1498,16 +1512,18 @@ export default function App() {
           </div>
         )}
 
-        {/* Bento Grid System Log Footer Bar */}
+        {/* Simple status footer */}
         <footer className={`rounded-card p-3 border flex items-center gap-3 text-sm ${settings.theme === 'dark'
             ? 'bg-neutral-900/80 border-neutral-800 text-neutral-400'
             : 'bg-neutral-200/60 border-neutral-300 text-neutral-700'
           }`}>
           <span className={`text-sm font-black ${getAccent(settings.accentColor).bg} text-black px-1.5 py-0.5 rounded`}>
-            LIVE
+            {settings.language === 'pt' ? 'Hoje' : 'Today'}
           </span>
           <div className="overflow-hidden whitespace-nowrap text-ellipsis flex-1">
-            <span className={`${getAccent(settings.accentColor).text} font-bold`}>[CyberKiwi engine v0.2.0]</span> {apiClient && serverStories ? <>Server stories ({serverStories.length} loaded)</> : <>Syncing {feeds.filter(f => f.active).length} active feeds...</>} <span className="text-emerald-400">Online</span> • {allNewsItems.length} articles loaded • Engine: <span className={`${settings.theme === 'dark' ? 'text-white' : 'text-neutral-900'} font-bold`}>Bento Real-time Matrix</span>
+            <span className={`${getAccent(settings.accentColor).text} font-bold`}>
+              {statusTime ? t.nav.statusUpdated.replace('{time}', statusTime) : t.nav.statusChecking}
+            </span>{' '}• {t.nav.storiesLoaded.replace('{count}', String(displayedStoryCount))}
           </div>
         </footer>
 

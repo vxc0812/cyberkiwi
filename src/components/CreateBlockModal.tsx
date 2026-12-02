@@ -39,14 +39,14 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
       categoryFilter: 'brazil',
       layout: 'hero' as BlockLayout,
       itemCount: 5,
-      accentColor: 'from-amber-500 to-red-600',
+      accentColor: 'red',
     },
     {
       title: '💻 Mundo Tech & Startups',
       categoryFilter: 'tech',
       layout: 'grid' as BlockLayout,
       itemCount: 6,
-      accentColor: 'from-blue-600 to-cyan-500',
+      accentColor: 'blue',
     },
     {
       title: '🤖 Inteligência Artificial & LLMs',
@@ -54,14 +54,14 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
       filterKeyword: 'IA|AI|inteligência artificial|Gemini|ChatGPT|OpenAI',
       layout: 'compact' as BlockLayout,
       itemCount: 6,
-      accentColor: 'from-purple-600 to-pink-500',
+      accentColor: 'purple',
     },
     {
       title: '📈 Finanças & Mercado Global',
       categoryFilter: 'finance',
       layout: 'list' as BlockLayout,
       itemCount: 5,
-      accentColor: 'from-emerald-600 to-teal-500',
+      accentColor: 'emerald',
     },
   ] : [
     {
@@ -69,14 +69,14 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
       categoryFilter: 'world',
       layout: 'hero' as BlockLayout,
       itemCount: 5,
-      accentColor: 'from-amber-500 to-red-600',
+      accentColor: 'red',
     },
     {
       title: '💻 Technology & Dev News',
       categoryFilter: 'tech',
       layout: 'grid' as BlockLayout,
       itemCount: 6,
-      accentColor: 'from-blue-600 to-cyan-500',
+      accentColor: 'blue',
     },
     {
       title: '🤖 Artificial Intelligence & LLMs',
@@ -84,14 +84,14 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
       filterKeyword: 'AI|artificial intelligence|Gemini|ChatGPT|OpenAI|LLM|Machine Learning',
       layout: 'compact' as BlockLayout,
       itemCount: 6,
-      accentColor: 'from-purple-600 to-pink-500',
+      accentColor: 'purple',
     },
     {
       title: '📈 Markets, Finance & Startups',
       categoryFilter: 'finance',
       layout: 'list' as BlockLayout,
       itemCount: 5,
-      accentColor: 'from-emerald-600 to-teal-500',
+      accentColor: 'emerald',
     },
   ];
 
@@ -148,7 +148,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
       autoRefreshSec,
       isPinned: initialBlock?.isPinned || false,
       enrichment,
-      accentColor: initialBlock?.accentColor || 'from-amber-500 to-red-500',
+      accentColor: initialBlock?.accentColor || 'amber',
     };
 
     onSaveBlock(newBlock);

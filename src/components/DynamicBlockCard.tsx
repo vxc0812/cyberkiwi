@@ -46,6 +46,8 @@ interface DynamicBlockCardProps {
   bookmarkedIds: Set<string>;
   archivedIds?: Set<string>;
   onToggleArchive?: (item: NewsItem) => void;
+  onOpenCreateBlock?: () => void;
+  onOpenManageFeeds?: () => void;
   language?: Language;
 }
 
@@ -67,6 +69,8 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
   bookmarkedIds,
   archivedIds = new Set(),
   onToggleArchive,
+  onOpenCreateBlock,
+  onOpenManageFeeds,
   language = 'en',
 }) => {
   const [showSummary, setShowSummary] = useState<boolean>(!!block.aiSummary);
@@ -288,7 +292,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
   };
 
   return (
-    <div className={`rounded-hero border transition-all duration-300 overflow-hidden flex flex-col h-full shadow-xl ${
+    <div className={`rounded-hero border transition-all duration-300 overflow-hidden flex flex-col h-full shadow-md ${
       theme === 'dark'
         ? `bg-[#0e1017]/95 border-neutral-800/90 text-neutral-100 ${acc.borderHover}`
         : `bg-white border-neutral-200 text-neutral-900 ${acc.borderHover} shadow-md`
@@ -302,14 +306,9 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
           <div className={`w-2.5 h-2.5 rounded-full ${acc.bg} shadow-xs shrink-0`} />
           <h2 className="font-display font-bold text-heading truncate flex items-center gap-2">
             {block.title}
-            {block.filterKeyword && (
-              <span className={`text-sm font-black px-2 py-0.5 rounded ${acc.bgLight} ${acc.textDark} border ${acc.borderLight} truncate`}>
-                {block.filterKeyword}
-              </span>
-            )}
           </h2>
           <span className="text-sm font-bold text-neutral-400 shrink-0">
-            [{displayItems.length}]
+            {t.block.storiesCount.replace('{count}', String(displayItems.length))}
           </span>
         </div>
 
@@ -424,8 +423,17 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
             </div>
           </div>
         ) : displayItems.length === 0 ? (
-          <div className="py-12 text-center text-zinc-500 text-sm">
-            {t.block[emptyKey]}
+          <div className={`py-12 px-4 text-center text-sm ${theme === 'dark' ? 'text-neutral-400' : 'text-neutral-600'}`}>
+            <p>{t.block[emptyKey]}</p>
+            {(emptyKey === 'noSources' ? onOpenManageFeeds : onOpenCreateBlock) && (
+              <button
+                type="button"
+                onClick={emptyKey === 'noSources' ? onOpenManageFeeds : onOpenCreateBlock}
+                className={`mt-4 inline-flex min-h-10 items-center justify-center rounded-control border px-3 py-2 text-sm font-bold transition-opacity ${acc.borderLight} ${acc.textDark} ${acc.bgLight} hover:opacity-80`}
+              >
+                {emptyKey === 'noSources' ? t.block.connectSources : t.block.addTopic}
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -444,7 +452,7 @@ export const DynamicBlockCard: React.FC<DynamicBlockCardProps> = ({
                       aria-label={`${t.block.readArticle}: ${displayItems[0].title}`}
                       className={`md:col-span-7 group cursor-pointer rounded-card overflow-hidden border ${
                         theme === 'dark'
-                          ? 'border-amber-500/80 bg-[#131520] shadow-[0_0_25px_rgba(245,158,11,0.15)] hover:border-amber-400'
+                          ? 'border-neutral-700 bg-[#131520] hover:border-amber-400'
                           : 'border-amber-500/80 bg-white shadow-lg hover:border-amber-500'
                       } transition-all p-4 flex flex-col justify-between`}
                     >

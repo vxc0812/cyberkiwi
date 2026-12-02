@@ -135,21 +135,15 @@ export const Navbar: React.FC<NavbarProps> = ({
     : settings.language === 'pt' ? 'Entrar' : 'Sign in';
 
   const categoryTabs = [
-    { id: 'vulnerabilities', label: 'Vulnerabilities' },
-    { id: 'vendor-advisories', label: 'Vendor advisories' },
-    { id: 'threat-intel', label: 'Threat intel' },
-    { id: 'exploits', label: 'Exploits' },
-    { id: 'malware', label: 'Malware' },
-    { id: 'cloud', label: 'Cloud' },
-    { id: 'appsec', label: 'AppSec' },
-    { id: 'devsecops', label: 'DevSecOps' },
-    { id: 'privacy', label: 'Privacy' },
-    { id: 'cert', label: 'CERT' },
-    { id: 'bugbounty', label: 'Bug bounty' },
-    { id: 'iot', label: 'IoT' },
+    { id: 'all', label: t.nav.headlines },
+    { id: 'news', label: t.nav.techAndApps },
+    { id: 'privacy', label: t.nav.privacyAccounts },
+    { id: 'vulnerabilities', label: t.nav.securityAlerts },
+    { id: 'cloud', label: t.nav.aiWork },
   ];
   const moreTopics = [
-    { id: 'all', label: 'News' },
+    { id: 'vendor-advisories', label: settings.language === 'pt' ? 'Atualizações de empresas' : 'Company updates' },
+    { id: 'malware', label: settings.language === 'pt' ? 'Golpes e malware' : 'Scams & malware' },
     { id: 'podcasts', label: 'Podcasts' },
   ];
 
@@ -203,9 +197,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 settings.theme === 'dark' ? 'text-neutral-100' : 'text-neutral-900'
               }`}>
                 CYBER<span className={`${settings.theme === 'dark' ? 'text-amber-400' : 'text-amber-600'} ml-1`}>KIWI</span>
-              </span>
-              <span className="text-sm font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 hidden xs:inline-block">
-                v0.2.0
               </span>
             </div>
           </div>
@@ -264,7 +255,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={onOpenAICurator}
               aria-label={t.nav.aiCurator}
-              className={`hidden sm:flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-card text-sm font-black bg-gradient-to-r ${acc.gradientFrom} ${acc.gradientTo} text-black shadow-md transition-all`}
+              className={`hidden 2xl:flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-card text-sm font-black ${acc.bg} ${acc.bgHover} text-black shadow-md transition-all`}
               title={t.nav.aiCurator}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -276,7 +267,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={onOpenAIChat}
               aria-label={settings.language === 'pt' ? 'Abrir chat CyberKiwi' : 'Open CyberKiwi chat'}
-              className={`hidden sm:flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-card text-sm font-black border transition-all ${
+              className={`hidden 2xl:flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-card text-sm font-black border transition-all ${
                 settings.theme === 'dark'
                   ? 'bg-neutral-900 border-neutral-700 text-neutral-200 hover:border-amber-500/60 hover:text-amber-300'
                   : 'bg-neutral-100 border-neutral-300 text-neutral-800 hover:border-amber-500/60'
@@ -402,7 +393,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Desktop Category Tabs */}
         <nav
-          aria-label="Security topics"
+          aria-label={t.nav.topics}
           className={`relative hidden lg:flex min-w-0 items-center gap-4 overflow-x-auto no-scrollbar border-t py-2 ${
             settings.theme === 'dark' ? 'border-neutral-800/40' : 'border-neutral-200'
           }`}
@@ -413,10 +404,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               return (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => onSelectCategory && onSelectCategory(tab.id)}
+                  aria-pressed={isActive}
                   className={`relative py-1 text-sm font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
                     isActive
-                      ? 'text-amber-400'
+                      ? `${acc.textDark}`
                       : settings.theme === 'dark'
                         ? 'text-neutral-400 hover:text-neutral-200'
                         : 'text-neutral-500 hover:text-neutral-900'
@@ -424,7 +417,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   {tab.label}
                   {isActive && (
-                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-amber-400 rounded-full shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
+                    <span className={`absolute bottom-0 left-0 right-0 h-0.5 ${acc.bg} rounded-full`} />
                   )}
                 </button>
               );
@@ -435,9 +428,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-haspopup="menu"
               ref={moreTriggerRef}
               onClick={() => setMoreOpen((open) => !open)}
-              className={`relative py-1 text-sm font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${moreOpen ? 'text-amber-400' : settings.theme === 'dark' ? 'text-neutral-400 hover:text-neutral-200' : 'text-neutral-500 hover:text-neutral-900'}`}
+              className={`relative py-1 text-sm font-bold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${moreOpen ? acc.textDark : settings.theme === 'dark' ? 'text-neutral-400 hover:text-neutral-200' : 'text-neutral-500 hover:text-neutral-900'}`}
             >
-              More
+                {t.nav.moreTopics}
             </button>
           </div>
           {moreOpen && (
@@ -458,7 +451,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         {/* Mobile Horizontal Category Pills Bar */}
-        <div aria-label="Security topics" className={`flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar stories-scroll-container py-2 border-t ${
+        <div aria-label={t.nav.topics} className={`flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar stories-scroll-container py-2 border-t ${
           settings.theme === 'dark' ? 'border-neutral-800/40' : 'border-neutral-200'
         }`}>
           {categoryTabs.map((tab) => {
@@ -466,10 +459,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => onSelectCategory && onSelectCategory(tab.id)}
+                aria-pressed={isActive}
                 className={`px-3 py-1 rounded-control text-sm font-bold whitespace-nowrap transition-all ${
                   isActive
-                    ? 'bg-amber-500 text-black shadow-sm'
+                    ? `${acc.bg} text-black shadow-sm`
                     : settings.theme === 'dark'
                       ? 'bg-neutral-900/90 text-neutral-400 border border-neutral-800/80 hover:text-white'
                       : 'bg-neutral-200/90 text-neutral-600 border border-neutral-300/80 hover:text-neutral-900'
@@ -483,9 +478,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((open) => !open)}
-            className={`px-3 py-1 rounded-control text-sm font-bold whitespace-nowrap border ${moreOpen ? 'bg-amber-500 text-black border-amber-500' : settings.theme === 'dark' ? 'bg-neutral-900/90 text-neutral-300 border-neutral-800/80' : 'bg-neutral-200/90 text-neutral-700 border-neutral-300/80'}`}
+            className={`px-3 py-1 rounded-control text-sm font-bold whitespace-nowrap border ${moreOpen ? `${acc.bg} text-black ${acc.border}` : settings.theme === 'dark' ? 'bg-neutral-900/90 text-neutral-300 border-neutral-800/80' : 'bg-neutral-200/90 text-neutral-700 border-neutral-300/80'}`}
           >
-            More
+            {t.nav.moreTopics}
           </button>
         </div>
 

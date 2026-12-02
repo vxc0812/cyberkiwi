@@ -49,7 +49,7 @@ export const AICuratorModal: React.FC<AICuratorModalProps> = ({
           itemCount: config.itemCount || 6,
           autoRefreshSec: 120,
           isPinned: true,
-          accentColor: 'from-purple-600 to-indigo-600',
+          accentColor: 'purple',
         };
         onBlockCurated(newBlock);
         onClose();
