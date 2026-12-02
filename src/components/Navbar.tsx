@@ -180,9 +180,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           
           {/* Brand Logo */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className={`flex items-center justify-center w-10 h-8 sm:w-11 sm:h-9 rounded-control ${settings.theme === 'dark' ? 'bg-emerald-950/70' : 'bg-emerald-50'} shadow-md font-black overflow-hidden`}>
+            <div className="flex items-center justify-center w-10 h-8 sm:w-11 sm:h-9 rounded-control bg-[#F6F3EA] shadow-md font-black overflow-hidden">
               <img
-                src="/cyberkiwi-mark.svg"
+                src="/cyberkiwi-mark.jpeg"
                 alt="CyberKiwi"
                 className="w-10 h-8 sm:w-11 sm:h-9 object-contain"
               />
