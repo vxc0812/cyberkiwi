@@ -102,10 +102,6 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.SETTINGS);
     const parsed = saved ? JSON.parse(saved) : null;
-    const isPtSystem = typeof navigator !== 'undefined' && navigator.language && navigator.language.toLowerCase().startsWith('pt');
-    const defaultLang = isPtSystem ? 'pt' : 'en';
-    // If the system is PT and user hasn't explicitly selected another language, use pt
-    const effectiveLang = (parsed?.languageExplicitlySet) ? parsed.language : (isPtSystem ? 'pt' : (parsed?.language || defaultLang));
     return {
       theme: 'dark',
       globalRefreshSec: 60,
@@ -121,7 +117,7 @@ export default function App() {
         strategy: 'balanced',
       },
       ...parsed,
-      language: effectiveLang,
+      language: 'en',
     };
   });
 
@@ -1230,7 +1226,7 @@ export default function App() {
         const parsed = JSON.parse(text);
         if (parsed.blocks && Array.isArray(parsed.blocks)) setBlocks(parsed.blocks);
         if (parsed.feeds && Array.isArray(parsed.feeds)) setFeeds(parsed.feeds);
-        if (parsed.settings) setSettings(parsed.settings);
+        if (parsed.settings) setSettings({ ...parsed.settings, language: 'en' });
         addToast({
           title: 'Backup Restaurado',
           message: 'Configurações e fontes importadas com sucesso!',

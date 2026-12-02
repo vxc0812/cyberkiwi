@@ -617,8 +617,7 @@ export const TRANSLATIONS = {
   },
 } as const;
 
-export function getTranslation(lang?: Language | string) {
-  const selectedLang = lang === 'pt' ? 'pt' : 'en';
-  return TRANSLATIONS[selectedLang];
+export function getTranslation(_lang?: Language | string) {
+  return TRANSLATIONS.en;
 }
 

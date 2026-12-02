@@ -183,7 +183,7 @@ async function parseRssClientSide(input: string): Promise<NewsItem[]> {
       title,
       link,
       contentSnippet: cleanSnippet,
-      pubDate: pubDateStr || new Date().toLocaleString('pt-BR'),
+      pubDate: pubDateStr || new Date().toLocaleString('en-US'),
       timestamp: isNaN(timestamp) ? Date.now() : timestamp,
       sourceName: channelTitle,
       sourceId: url,

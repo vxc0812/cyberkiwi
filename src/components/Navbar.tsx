@@ -344,22 +344,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            {/* Quick Language Switcher */}
-            <button
-              onClick={() => {
-                const nextLang = settings.language === 'pt' ? 'en' : 'pt';
-                onUpdateSettings({ ...settings, language: nextLang });
-              }}
-              title={settings.language === 'pt' ? 'Mudar idioma para Inglês' : 'Mudar idioma para Português (Brasil)'}
-              className={`hidden sm:flex px-2.5 py-1.5 rounded-card border text-sm font-bold transition-all cursor-pointer items-center gap-1 ${
-                settings.theme === 'dark'
-                  ? 'bg-neutral-900 border-neutral-800 text-amber-400 hover:bg-neutral-800 hover:border-amber-500/50'
-                  : 'bg-neutral-100 border-neutral-300 text-amber-700 hover:bg-neutral-200 hover:border-amber-500/50'
-              }`}
-            >
-              <span>{settings.language === 'pt' ? '🇧🇷 PT' : '🇺🇸 EN'}</span>
-            </button>
-
             {/* Settings */}
             <button
               onClick={onOpenSettings}
@@ -596,22 +580,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Bookmark className={`w-3.5 h-3.5 ${showBookmarksOnly ? acc.fill : ''}`} />
               <span>{t.nav.bookmarks}{bookmarkCount > 0 ? ` (${bookmarkCount})` : ''}</span>
-            </button>
-
-            <button
-              onClick={() => {
-                const nextLang = settings.language === 'pt' ? 'en' : 'pt';
-                onUpdateSettings({ ...settings, language: nextLang });
-                setMobileMenuOpen(false);
-              }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-control border font-bold cursor-pointer ${
-                settings.theme === 'dark'
-                  ? 'bg-neutral-900 text-amber-400 border-neutral-800 hover:bg-neutral-800'
-                  : 'bg-white text-amber-700 border-neutral-300 hover:bg-neutral-200'
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{settings.language === 'pt' ? 'Português (BR)' : 'English (US)'}</span>
             </button>
 
             <button

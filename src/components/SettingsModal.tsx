@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Settings, RotateCcw, Volume2, Clock, LayoutGrid, BellRing, Sparkles, AlertTriangle, Send, Info, Sun, Moon, Palette, Globe, CheckCircle2, Eye, EyeOff, Layers, Monitor, Keyboard, BookOpen } from 'lucide-react';
+import { X, Settings, RotateCcw, Volume2, Clock, LayoutGrid, BellRing, Sparkles, AlertTriangle, Send, Info, Sun, Moon, Palette, CheckCircle2, Eye, EyeOff, Layers, Monitor, Keyboard, BookOpen } from 'lucide-react';
 import { AppSettings, AccentColor, DeduplicationSettings } from '../types';
 import { getTranslation } from '../i18n/translations';
 import {
@@ -253,41 +253,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Form Body */}
         <div className="p-6 space-y-5 overflow-y-auto">
           
-          {/* Language Selector */}
-          <div className={`p-4 rounded-card border space-y-3 ${
-            settings.theme === 'dark' ? 'border-neutral-800 bg-neutral-950/60' : 'border-neutral-200 bg-neutral-50/80'
-          }`}>
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-black flex items-center gap-1.5">
-                <Globe className="w-4 h-4 text-orange-500" />
-                {t.settings.language}
-              </label>
-
-              <div className={`flex items-center border rounded-control p-1 gap-1 ${
-                settings.theme === 'dark' ? 'bg-neutral-900 border-neutral-800' : 'bg-white border-neutral-200 shadow-xs'
-              }`}>
-                <button
-                  type="button"
-                  onClick={() => onUpdateSettings({ ...settings, language: 'en' })}
-                  className={`flex items-center gap-1 px-3 py-1.5 rounded-chip text-sm font-extrabold transition-all ${
-                    (settings.language || 'en') === 'en' ? 'bg-orange-500 text-black shadow-xs' : settings.theme === 'dark' ? 'text-neutral-400 hover:text-neutral-200' : 'text-neutral-500 hover:text-neutral-900'
-                  }`}
-                >
-                  🇬🇧 English
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onUpdateSettings({ ...settings, language: 'pt' })}
-                  className={`flex items-center gap-1 px-3 py-1.5 rounded-chip text-sm font-extrabold transition-all ${
-                    settings.language === 'pt' ? 'bg-orange-500 text-black shadow-xs' : settings.theme === 'dark' ? 'text-neutral-400 hover:text-neutral-200' : 'text-neutral-500 hover:text-neutral-900'
-                  }`}
-                >
-                  🇧🇷 Português
-                </button>
-              </div>
-            </div>
-          </div>
-
           {/* Theme & Accent Color Section */}
           <div className={`p-4 rounded-card border space-y-3.5 ${
             settings.theme === 'dark' ? 'border-neutral-800 bg-neutral-950/60' : 'border-neutral-200 bg-neutral-50/80'
