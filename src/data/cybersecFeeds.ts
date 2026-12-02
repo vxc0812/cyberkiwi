@@ -60,7 +60,7 @@ export const CYBERSEC_DEFAULT_FEEDS: RssFeed[] = [
   { id: 'iotsec', title: 'IoT Security', url: 'https://iotsecuritynews.com/feed/', category: 'iot', icon: '📱', active: true, status: 'ok' },
   { id: 'appsec', title: 'Application Security', url: 'https://www.appsecnews.com/feed/', category: 'appsec', icon: '🛠️', active: true, status: 'ok' },
   { id: 'devsecops', title: 'DevSecOps', url: 'https://devsecops.org/feed/', category: 'devsecops', icon: '⚙️', active: true, status: 'ok' },
-  { id: 'privacyguides', title: 'Privacy Guides News', url: 'https://www.privacyguides.org/news/rss/', category: 'privacy', icon: '🕵️‍♀️', active: true, status: 'ok' },
+  { id: 'privacy', title: 'Privacy Guides News', url: 'https://www.privacyguides.org/news/rss/', category: 'privacy', icon: '🕵️‍♀️', active: true, status: 'ok' },
   { id: 'eff_updates', title: 'EFF Updates', url: 'https://www.eff.org/rss/updates.xml', category: 'privacy', icon: '⚖️', active: true, status: 'ok' },
   { id: 'crypto', title: 'Cryptography Engineering', url: 'https://blog.cryptographyengineering.com/feed/', category: 'crypto', icon: '🔐', active: true, status: 'ok' },
   
