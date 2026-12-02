@@ -38,6 +38,7 @@ export const AI_LIMITS = {
   chatMessage: 4_000,
   assessmentTitle: 300,
   assessmentContent: 2_500,
+  ttsText: 6_000,
 } as const;
 
 /** The configured access token, or null when AI is not enabled on this server. */

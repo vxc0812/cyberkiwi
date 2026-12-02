@@ -2,7 +2,7 @@ import express, { Request, Response as ExpressResponse, NextFunction } from 'exp
 import path from 'path';
 import { parseFeedBounded, stripTags } from './server/feedParser';
 import { BYOK_HEADER, configuredAiToken, isWellFormedGeminiKey, requireAiCaller, type AiCaller } from './server/aiGuard';
-import { asRoute, handleAssess, handleChat, handleCurate, handleSummarize, handleTranslate, handleValidateKey } from './server/aiRoutes';
+import { asRoute, handleAssess, handleChat, handleCurate, handleSpeech, handleSummarize, handleTranslate, handleValidateKey } from './server/aiRoutes';
 import { attachSession, principalOf } from './server/auth/middleware';
 import { requireSafeOrigin } from './server/auth/csrf';
 import { createAuthRouter } from './server/auth/routes';
@@ -31,7 +31,7 @@ import { createRawReadApiBoundary } from './server/api/rawReadBoundary';
 import { redactUrlForLog } from './server/http/logRedact';
 import { getPrisma } from './server/db/client';
 import { validateOutboundUrl, safeFetchText } from './server/netSafety';
-import { isOpenRouterConfigured, openRouterChat, openRouterDecide, openRouterGenerate, OPENROUTER_CHAT_MODEL, OPENROUTER_DECISION_MODEL } from './server/openrouter';
+import { isOpenRouterConfigured, openRouterChat, openRouterDecide, openRouterGenerate, openRouterSpeech, OPENROUTER_CHAT_MODEL, OPENROUTER_DECISION_MODEL, OPENROUTER_TTS_MODEL } from './server/openrouter';
 
 // ============================================================================
 // CONFIGURATION & CONSTANTS
@@ -536,6 +536,7 @@ const aiStatus = (_req: Request, res: ExpressResponse) => {
     provider: 'openrouter',
     chatModel: process.env.OPENROUTER_CHAT_MODEL?.trim() || OPENROUTER_CHAT_MODEL,
     decisionModel: process.env.OPENROUTER_DECISION_MODEL?.trim() || OPENROUTER_DECISION_MODEL,
+    ttsModel: process.env.OPENROUTER_TTS_MODEL?.trim() || OPENROUTER_TTS_MODEL,
     accessRequired: true,
     enabled: configuredAiToken() !== null,
   });
@@ -596,12 +597,31 @@ const aiAssess = async (req: Request, res: ExpressResponse) => {
     res.status(500).json({ success: false, error: 'Failed to assess story' });
   }
 };
+const aiSpeech = async (req: Request, res: ExpressResponse) => {
+  try {
+    const out = await handleSpeech(req.body, openRouterSpeech);
+    if (!out.audio) {
+      res.status(out.status).json(out.json ?? { success: false, error: 'Unable to synthesize speech' });
+      return;
+    }
+    res
+      .status(out.status)
+      .set('Cache-Control', 'no-store')
+      .set('X-Content-Type-Options', 'nosniff')
+      .set('Content-Type', out.contentType || 'audio/mpeg')
+      .send(Buffer.from(out.audio));
+  } catch (err: any) {
+    console.error('[AI speech Error]:', err?.message);
+    res.status(500).json({ success: false, error: 'Failed to generate speech' });
+  }
+};
 
 app.post('/api/ai/summarize', aiGuard, aiSummarize);
 app.post('/api/ai/curate', aiGuard, aiCurate);
 app.post('/api/ai/translate', aiGuard, aiTranslate);
 app.post('/api/ai/chat', aiGuard, aiChat);
 app.post('/api/ai/assess', aiGuard, aiAssess);
+app.post('/api/ai/speech', aiGuard, aiSpeech);
 // Compatibility aliases for older desktop/native clients.
 app.post('/api/gemini/summarize', aiGuard, aiSummarize);
 app.post('/api/gemini/curate', aiGuard, aiCurate);

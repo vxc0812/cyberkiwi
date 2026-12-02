@@ -27,7 +27,7 @@ import {
 import { NewsItem, NewsStory, AccentColor, ReaderViewMode, ExtractedArticle } from '../types';
 import { getAccent } from '../utils/theme';
 import { SafeImage } from './SafeImage';
-import { assessStoryWithAi, summarizeBlockWithAi, translateWithAi, isNativePlatform, type StoryAssessment } from '../services/apiAdapter';
+import { assessStoryWithAi, readAloudWithAi, summarizeBlockWithAi, translateWithAi, isNativePlatform, type StoryAssessment } from '../services/apiAdapter';
 import { fetchFullArticle } from '../services/readabilityService';
 import { shareArticle } from '../services/shareService';
 import { Language, getTranslation } from '../i18n/translations';
@@ -66,6 +66,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   const acc = getAccent(accentColor);
   const t = getTranslation(language);
   const [isPlayingTts, setIsPlayingTts] = useState<boolean>(false);
+  const [isGeneratingTts, setIsGeneratingTts] = useState<boolean>(false);
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
   const [translatedText, setTranslatedText] = useState<string | null>(null);
@@ -83,6 +84,8 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
   const isHorizontalGestureRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsObjectUrlRef = useRef<string | null>(null);
 
   // Full Article Reader View States
   const [viewMode, setViewMode] = useState<ReaderViewMode>(defaultReaderMode);
@@ -152,6 +155,26 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
       window.speechSynthesis.cancel();
       setIsPlayingTts(false);
     }
+    const audio = ttsAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute('src');
+      ttsAudioRef.current = null;
+    }
+    if (ttsObjectUrlRef.current) {
+      URL.revokeObjectURL(ttsObjectUrlRef.current);
+      ttsObjectUrlRef.current = null;
+    }
+    setIsGeneratingTts(false);
+
+    return () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      const activeAudio = ttsAudioRef.current;
+      if (activeAudio) activeAudio.pause();
+      if (ttsObjectUrlRef.current) URL.revokeObjectURL(ttsObjectUrlRef.current);
+      ttsAudioRef.current = null;
+      ttsObjectUrlRef.current = null;
+    };
   }, [article]);
 
   // --- Touch & Swipe Gesture Handlers (Left-to-Right & Right-to-Left) ---
@@ -278,21 +301,30 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     setExtractedArticle(null);
   };
 
-  // Web Speech API Text-to-Speech
-  const handleToggleTts = () => {
-    if (!('speechSynthesis' in window)) {
-      showError(t.reader.ttsNotSupported);
+  // Prefer the server-side free OpenRouter voice model, then fall back to Web Speech locally.
+  const handleToggleTts = async () => {
+    if (isPlayingTts) {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      ttsAudioRef.current?.pause();
+      ttsAudioRef.current?.removeAttribute('src');
+      if (ttsObjectUrlRef.current) URL.revokeObjectURL(ttsObjectUrlRef.current);
+      ttsAudioRef.current = null;
+      ttsObjectUrlRef.current = null;
+      setIsPlayingTts(false);
       return;
     }
+    if (isGeneratingTts) return;
 
-    if (isPlayingTts) {
-      window.speechSynthesis.cancel();
-      setIsPlayingTts(false);
-    } else {
-      const bodyToRead = (viewMode === 'full' && extractedArticle?.textContent)
-        ? extractedArticle.textContent.slice(0, 4000)
-        : displaySnippet;
-      const textToRead = `${displayTitle}. ${bodyToRead}`;
+    const bodyToRead = (viewMode === 'full' && extractedArticle?.textContent)
+      ? extractedArticle.textContent.slice(0, 4000)
+      : displaySnippet;
+    const textToRead = `${displayTitle}. ${bodyToRead}`.trim();
+
+    const startBrowserSpeech = () => {
+      if (!('speechSynthesis' in window)) {
+        showError(t.reader.ttsNotSupported);
+        return;
+      }
       const utterance = new SpeechSynthesisUtterance(textToRead);
       utterance.lang = language === 'pt' ? 'pt-BR' : 'en-US';
       utterance.rate = 1.0;
@@ -302,6 +334,48 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
       window.speechSynthesis.speak(utterance);
       setIsPlayingTts(true);
+    };
+
+    setIsGeneratingTts(true);
+    try {
+      const remoteAudio = await readAloudWithAi(textToRead);
+      if (remoteAudio.success && remoteAudio.audio) {
+        const objectUrl = URL.createObjectURL(remoteAudio.audio);
+        const audio = new Audio(objectUrl);
+        audio.preload = 'auto';
+        audio.onended = () => {
+          audio.removeAttribute('src');
+          URL.revokeObjectURL(objectUrl);
+          ttsAudioRef.current = null;
+          ttsObjectUrlRef.current = null;
+          setIsPlayingTts(false);
+        };
+        audio.onerror = () => {
+          audio.removeAttribute('src');
+          URL.revokeObjectURL(objectUrl);
+          ttsAudioRef.current = null;
+          ttsObjectUrlRef.current = null;
+          setIsPlayingTts(false);
+          startBrowserSpeech();
+        };
+        ttsAudioRef.current = audio;
+        ttsObjectUrlRef.current = objectUrl;
+        setIsPlayingTts(true);
+        try {
+          await audio.play();
+          return;
+        } catch {
+          audio.pause();
+          audio.removeAttribute('src');
+          URL.revokeObjectURL(objectUrl);
+          ttsAudioRef.current = null;
+          ttsObjectUrlRef.current = null;
+          setIsPlayingTts(false);
+        }
+      }
+      startBrowserSpeech();
+    } finally {
+      setIsGeneratingTts(false);
     }
   };
 
@@ -708,7 +782,11 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
 
             {/* Audio TTS Button */}
             <button
+              type="button"
               onClick={handleToggleTts}
+              disabled={isGeneratingTts}
+              aria-pressed={isPlayingTts}
+              aria-label={isPlayingTts ? t.reader.stopReading : t.reader.readAloud}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-control text-sm font-black border transition-all cursor-pointer ${
                 isPlayingTts
                   ? `${acc.bg} text-black ${acc.border} animate-pulse`
@@ -717,8 +795,12 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
                     : 'bg-neutral-100 border-neutral-300 text-neutral-800 hover:bg-neutral-200'
               }`}
             >
-              {isPlayingTts ? <VolumeX className="w-4 h-4 text-black" /> : <Volume2 className={`w-4 h-4 ${acc.textDark}`} />}
-              <span>{isPlayingTts ? t.reader.stopReading : t.reader.readAloud}</span>
+              {isGeneratingTts
+                ? <RefreshCw className="w-4 h-4 animate-spin" />
+                : isPlayingTts
+                  ? <VolumeX className="w-4 h-4 text-black" />
+                  : <Volume2 className={`w-4 h-4 ${acc.textDark}`} />}
+              <span>{isGeneratingTts ? t.reader.generatingSpeech : isPlayingTts ? t.reader.stopReading : t.reader.readAloud}</span>
             </button>
 
             {/* AI Summary Button */}

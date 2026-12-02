@@ -19,6 +19,10 @@ type DecideFn = (args: {
   state: string | Record<string, unknown>;
   questions: Record<string, { type: 'noul' | 'choice' | 'score'; instructions: string; criteria?: Record<string, string> | string[] }>;
 }) => Promise<any>;
+type SpeechFn = (args: {
+  input: string;
+  responseFormat?: 'mp3' | 'wav' | 'opus' | 'aac' | 'flac';
+}) => Promise<{ audio: Uint8Array; contentType: string }>;
 
 /** Builds the summarize prompt from validated items. Exported for tests. */
 export function buildSummaryPrompt(input: {
@@ -225,6 +229,19 @@ export async function handleAssess(body: any, decide: DecideFn): Promise<{ statu
     },
   });
   return { status: 200, json: { success: true, assessment: response?.answers ?? {}, model: response?.model ?? null } };
+}
+
+/** Text-to-speech handler. The audio bytes are returned by the caller, not JSON encoded. */
+export async function handleSpeech(body: any, speech: SpeechFn): Promise<{
+  status: number;
+  audio?: Uint8Array;
+  contentType?: string;
+  json?: unknown;
+}> {
+  const input = boundedText(body?.text, AI_LIMITS.ttsText);
+  if (!input) return { status: 400, json: { success: false, error: 'Text required' } };
+  const response = await speech({ input, responseFormat: 'mp3' });
+  return { status: 200, audio: response.audio, contentType: response.contentType };
 }
 
 /**

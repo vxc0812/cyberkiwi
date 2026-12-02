@@ -7,9 +7,11 @@
 
 export const OPENROUTER_CHAT_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free';
 export const OPENROUTER_DECISION_MODEL = 'perplexity/pplx-decider-v1.3:free';
+export const OPENROUTER_TTS_MODEL = 'fish-audio/s2.1-pro-free:free';
 
 const CHAT_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const DECISIONS_ENDPOINT = 'https://openrouter.ai/api/alpha/decisions';
+const SPEECH_ENDPOINT = 'https://openrouter.ai/api/v1/audio/speech';
 const REQUEST_TIMEOUT_MS = 45_000;
 
 export interface OpenRouterChatMessage {
@@ -119,4 +121,33 @@ export async function openRouterDecide(args: OpenRouterDecisionArgs): Promise<an
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   return readJsonResponse(response);
+}
+
+export async function openRouterSpeech(args: {
+  input: string;
+  responseFormat?: 'mp3' | 'wav' | 'opus' | 'aac' | 'flac';
+}): Promise<{ audio: Buffer; contentType: string }> {
+  const response = await fetch(SPEECH_ENDPOINT, {
+    method: 'POST',
+    headers: openRouterHeaders(),
+    body: JSON.stringify({
+      model: process.env.OPENROUTER_TTS_MODEL?.trim() || OPENROUTER_TTS_MODEL,
+      input: args.input,
+      response_format: args.responseFormat ?? 'mp3',
+      provider: { only: ['fish-audio'] },
+    }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (!response.ok) {
+    const error = new Error(`OpenRouter speech request failed (${response.status})`);
+    (error as Error & { status?: number }).status = response.status;
+    await response.arrayBuffer().catch(() => undefined);
+    throw error;
+  }
+
+  return {
+    audio: Buffer.from(await response.arrayBuffer()),
+    contentType: response.headers.get('content-type')?.split(';', 1)[0] || 'audio/mpeg',
+  };
 }

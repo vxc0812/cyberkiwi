@@ -397,3 +397,31 @@ export async function assessStoryWithAi(input: {
     return { success: false, error: err.message || 'Falha ao conectar com o servidor.' };
   }
 }
+
+/** Generates MP3 speech through the server-side OpenRouter TTS model. */
+export async function readAloudWithAi(text: string): Promise<{ success: boolean; audio?: Blob; error?: string }> {
+  try {
+    const res = await apiFetch('/api/ai/speech', {
+      method: 'POST',
+      headers: {
+        ...(await aiAuthHeaders()),
+        Accept: 'audio/mpeg',
+      },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) {
+      let error = 'Falha ao gerar áudio.';
+      try {
+        const body = await res.json();
+        if (typeof body?.error === 'string') error = body.error;
+      } catch {
+        // Keep the client message generic when the server returns a non-JSON error.
+      }
+      return { success: false, error };
+    }
+    const audio = await res.blob();
+    return audio.size > 0 ? { success: true, audio } : { success: false, error: 'Áudio vazio.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Falha ao conectar com o servidor.' };
+  }
+}
