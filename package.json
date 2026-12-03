@@ -121,7 +121,7 @@
     "dompurify": "^3.4.17",
     "dotenv": "^17.2.3",
     "electron-updater": "^6.8.9",
-    "express": "^4.21.2",
+    "express": "^4.22.3",
     "express-rate-limit": "^8.7.4",
     "isomorphic-dompurify": "4.6.0",
     "linkedom": "^0.18.15",
