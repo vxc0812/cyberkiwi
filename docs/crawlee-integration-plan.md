@@ -3,7 +3,7 @@
 **Content type:** Reference  
 **Goal:** Implement approved, bounded web crawling for source coverage and evidence capture.  
 **Audience:** CyberKiwi maintainers, security reviewers, and source editors.  
-**Status:** Implementation in progress. Crawlee `4.0.0` is installed, the reusable network-policy adapter is complete, and the first durable crawl schema migration (`0013_crawl_jobs`) is added; worker persistence and the MSRC adapter remain planned.
+**Status:** Implementation in progress. Crawlee `4.0.0`, the reusable network-policy adapter, durable crawl schema migration (`0013_crawl_jobs`), repository transitions, and PostgreSQL coverage are complete; the dry-run MSRC adapter remains next.
 
 This plan defines how [Crawlee](https://github.com/apify/crawlee) fits into CyberKiwi. Crawlee will add a separate web-source and article-evidence lane. It will not replace the existing RSS, Atom, or National Vulnerability Database (NVD) ingestion worker.
 
@@ -113,7 +113,7 @@ Reuse these existing records:
 - `ArchiveSnapshot` for historical copies or provider pointers
 - `EnrichmentJob` for downstream CVE, technique, entity, and catalog work
 
-The durable crawl schema is now present in migration `0013_crawl_jobs`; add repository/worker writes and retry transitions before enabling recurring crawls in production:
+The durable crawl schema and repository transitions are now present in migration `0013_crawl_jobs`; add the source adapter and a supervised worker before enabling recurring crawls in production:
 
 - `CrawlJob`: source, article or target URL, crawl mode, state, priority, depth, retry budget, next attempt, and permission snapshot
 - `CrawlAttempt`: start and finish times, response status, final URL, parser version, content hash, byte count, error code, and retention decision
@@ -145,7 +145,7 @@ Adapters must not call the AI provider, send push notifications, or mutate unrel
 
 ### Phase 2: add evidence capture
 
-- Add `CrawlJob` and `CrawlAttempt` migrations
+- Add `CrawlJob` and `CrawlAttempt` migrations and repository transitions — complete
 - Connect successful crawls to `EvidenceArtifact` and `ArchiveSnapshot`
 - Add permission, retention, correction, and deletion checks
 - Add operator health metrics and failed-request inspection
