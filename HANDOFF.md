@@ -4,15 +4,15 @@
 
 - Project: `cyberkiwi-client`
 - Local branch: `security-hardening-2026-11`
-- Local commit: `cce4810` (`chore: drop legacy compatibility shims`)
+- Local commit: `3031a35` (`ci: pin GitHub Actions to full commit SHAs`)
 - Remote: `origin/security-hardening-2026-11`
-- Status: development snapshot with uncommitted changes; not a release checkout.
+- Status: clean development checkout, synchronized with `origin/security-hardening-2026-11`; not a release checkout.
 - Current status summary: [`../CYBERKIWI_CURRENT_STATUS.md`](../CYBERKIWI_CURRENT_STATUS.md)
 - Live application: [https://cyberkiwi-production.up.railway.app](https://cyberkiwi-production.up.railway.app)
 
-The GitHub default branch is separate from this checkout. GitHub `main` is at `f804880` and has 3/3 checks passing. The security-hardening branch has 5/5 checks passing, is reported as 136 commits ahead and 17 behind `main`, and has no open pull request. Resolve that release-line decision before merging or deploying new changes.
+The GitHub default branch is separate from this checkout. GitHub `main` is at `f804880` and has 3/3 checks passing. The security-hardening branch is at `3031a35`, is reported as 136 commits ahead and 17 behind `main`, and has no open pull request. Its latest post-push checks and Railway deployment still need verification. Resolve that release-line decision before merging further changes.
 
-The outer workspace also contains a nested Git repository. The outer gitlink and the checked-out client commit do not currently match. Preserve the worktree until the owner decides what should be committed, moved, or archived.
+The outer workspace also contains a nested Git repository. The outer gitlink and the checked-out client commit do not currently match. The nested client worktree is clean at `3031a35`; preserve the outer gitlink until the owner decides whether the nested repository should be reconciled or archived as the canonical source.
 
 ## Production status
 
@@ -48,6 +48,8 @@ The live dashboard is the practitioner-oriented product: stories, alerts, topic 
 - Task 12.1 is reviewed. `crawlee` `4.0.0` is installed as an exact production dependency in `package.json` and `package-lock.json`; `npm run crawlee:check` verifies the pin, direct-package licenses, browser-runtime boundary, and public-API separation.
 - A smoke import confirmed that the package exposes `CheerioCrawler`, `PlaywrightCrawler`, and `RequestQueue`.
 - Task 12.2 is complete. `server/crawling/networkPolicy.ts` provides `CrawleeNetworkPolicy` and `CrawleePolicyHttpClient` for source allowlists, scheme and credential checks, GET/HEAD-only requests, redirect revalidation, shared DNS-pinning, response byte caps, deadlines, and rejection of proxy/TLS-verification overrides.
+- GitHub Actions policy now allows external actions while requiring every action to be pinned to a full-length commit SHA. The six resolvable workflow dependencies were pinned and pushed in `3031a35`.
+- The remaining non-SHA reference is `apple-actions/authenticate-app-store@v2` in the iOS workflow. Its public repository/ref could not be resolved during this pass, so iOS workflow verification remains an explicit follow-up rather than being silently treated as complete.
 - `tests/crawlee-network-policy.test.ts` covers approved MSRC hosts, blocked hosts and private IP literals, private DNS results, credential headers, redirect boundaries, response limits, and proxy/session TLS overrides. The focused suite passes under the available Node 26.12.1 toolchain; the default Node 22.19.0 `tsx` launcher still fails before test loading with the known `uv_os_get_passwd ENOMEM` environment error.
 - No Crawlee worker, MSRC adapter, browser launch, or public endpoint has been added.
 - The MSRC blog is the first source-specific fallback pilot. The Security Update Guide remains a separate JavaScript application and is out of the first milestone.
@@ -110,7 +112,9 @@ The live dashboard is the practitioner-oriented product: stories, alerts, topic 
 - `npm run build`: currently stops during `content:check` because the local `tsx` runner raises `uv_os_get_passwd ENOMEM`.
 - Local Node: 22.19.0.
 - Required Node: 22.22.2 or newer.
-- `git diff --check`: one trailing-whitespace issue remains in `docs/WORKLOG-2026-12-02.md`.
+- `npm run crawlee:check`: passed on the current branch.
+- `npm run crawlee:check:strict`: blocked by local Node `22.19.0`; the project requires `22.22.2` or newer.
+- The latest workflow-only `git diff --check` passed; the older worklog whitespace issue is historical and unchanged.
 
 ### Previously verified, not current-worktree proof
 
@@ -151,6 +155,10 @@ Before calling the project release-ready:
 - [ ] Add impact assessments, ordered action plans, user-context controls, action-safety gates, and guidance-quality evaluation.
 - [ ] Define and implement the native Global News tab with CyberKiwi-owned data and API contracts.
 - [ ] Run the reader pilot and record comprehension results.
+
+## Immediate next step
+
+First verify the GitHub Actions run and Railway redeployment for `3031a35`. Keep Railway's `Wait for CI` setting enabled while this is being confirmed. Then decide whether to fix/defer the unresolved iOS action and whether this branch should merge into `main`. If the deployment is accepted, the next implementation task is 12.3: durable `CrawlJob` and `CrawlAttempt` persistence before the MSRC adapter.
 
 ## Public briefing readiness
 

@@ -4,7 +4,7 @@ The application has three runtime responsibilities: the HTTP server, feed ingest
 
 ## Web/API service
 
-Create a Railway service from the `security-hardening-2026-11` branch and keep the repository root as its root directory. Railway will use `railway.toml` to:
+The production web service currently tracks the `security-hardening-2026-11` branch and keeps the repository root as its root directory. Railway uses `railway.toml` to:
 
 - generate Prisma and build the web, briefing, server, and worker artifacts;
 - apply committed migrations before startup;
@@ -70,3 +70,12 @@ After deployment, verify:
 5. A newly ingested article appears through the API after the next client refresh.
 
 CI validates the build and tests; it does not run production ingestion or deploy Railway services.
+
+## Current deployment handoff
+
+- Railway project: `Cyberkiwi`; production environment is active.
+- Web service: `cyberkiwi`; automatic deploys are enabled and `Wait for CI` is enabled.
+- The previous web deployment for `8361acc` was skipped because the GitHub CI check suite rejected unpinned actions.
+- GitHub Actions policy has since been updated to allow external actions while requiring full-length commit-SHA pins. The six resolvable workflow references were pinned in commit `3031a35`, which is pushed to `security-hardening-2026-11`.
+- Do not mark the redeployment healthy until the post-push GitHub run succeeds, Railway creates a deployment for `3031a35`, `/health` returns `200`, and the worker freshness checks are observed.
+- Railway's `Wait for CI` setting should remain enabled during this verification. It prevents a build from becoming live while the required checks are failing.
