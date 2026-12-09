@@ -159,7 +159,7 @@ Before calling the project release-ready:
 
 ## Immediate next step
 
-Resolve the remaining AI-access quota assertion, then rerun the required CI checks. Keep Railway's `Wait for CI` setting enabled; the authenticated-read warning fix and Task 12.3 persistence changes are pushed but are not live until CI passes and Railway deploys `9d02caa`. After that, begin Task 12.4 with a dry-run MSRC Cheerio adapter. The unresolved iOS action and the branch merge decision remain explicit follow-ups.
+Resolve the remaining AI-access quota assertion, then rerun the required CI checks. Keep Railway's `Wait for CI` setting enabled; the authenticated-read warning fix and Task 12.3 persistence changes are pushed but are not live until CI passes and Railway deploys the latest branch tip. After that, begin Task 12.4 with a dry-run MSRC Cheerio adapter. The unresolved iOS action and the branch merge decision remain explicit follow-ups.
 
 ## Public briefing readiness
 
