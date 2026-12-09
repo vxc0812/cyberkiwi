@@ -16,6 +16,7 @@ export type ApiErrorCode =
   | 'method_not_allowed'
   | 'not_found'
   | 'unauthorized'
+  | 'rate_limited'
   | 'store_unavailable';
 
 export interface ApiErrorEnvelope {

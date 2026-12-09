@@ -172,6 +172,8 @@ export function describeApiError(code: string): string {
       return 'CyberKiwi content is temporarily unavailable. Showing saved stories.';
     case 'unauthorized':
       return 'Sign in to load CyberKiwi stories.';
+    case 'rate_limited':
+      return 'CyberKiwi is limiting requests briefly. Try again in a moment.';
     case 'invalid_limit':
       return 'CyberKiwi rejected the story request because its page size is invalid.';
     case 'invalid_cursor':

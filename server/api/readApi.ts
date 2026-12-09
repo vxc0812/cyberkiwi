@@ -47,6 +47,7 @@ const ERROR_STATUS: Record<ApiErrorCode, number> = {
   method_not_allowed: 405,
   not_found: 404,
   unauthorized: 401,
+  rate_limited: 429,
   store_unavailable: 503,
 };
 
@@ -64,6 +65,7 @@ const ERROR_MESSAGE: Record<ApiErrorCode, string> = {
   method_not_allowed: 'read API endpoints accept GET requests only',
   not_found: 'resource not found',
   unauthorized: 'missing or invalid credentials',
+  rate_limited: 'too many read requests, please slow down',
   store_unavailable: 'content store is temporarily unavailable',
 };
 

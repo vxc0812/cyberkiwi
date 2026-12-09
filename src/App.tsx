@@ -499,7 +499,6 @@ export default function App() {
       setLastUpdated(new Date());
       setApiStatus({ state: 'ok' });
       if (user) {
-        void loadBlockStories();
         void loadSourceHealth();
       }
     } catch (err) {
@@ -516,7 +515,7 @@ export default function App() {
     } finally {
       setIsRefreshing(false);
     }
-  }, [apiClient, applyIncomingItems, addToast, loadBlockStories, loadSourceHealth, user]);
+  }, [apiClient, applyIncomingItems, addToast, loadSourceHealth, user]);
 
   const loadMoreStories = useCallback(async () => {
     if (!apiClient || !storiesHasMore || !storiesCursor) return;
