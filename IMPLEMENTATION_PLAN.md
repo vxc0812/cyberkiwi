@@ -10,10 +10,10 @@ The plan below describes an earlier practitioner-product roadmap. The repository
 
 | Area | Current state |
 |---|---|
-| Production | Railway web service and PostgreSQL are online; scheduled workers are running with occasional feed-level failures. The deployment for latest branch tip `9d02caa` is awaiting CI recovery and post-push verification because Railway waits for CI. |
-| Release line | `main` is at `f804880`; `security-hardening-2026-11` is at `9d02caa`, clean and pushed, and is not merged. |
+| Production | Railway web service and PostgreSQL are online; scheduled workers are running with occasional feed-level failures. The deployment for the latest pushed branch tip is awaiting CI recovery and post-push verification because Railway waits for CI. |
+| Release line | `main` is at `f804880`; `security-hardening-2026-11` is clean and pushed, and is not merged. |
 | CI policy | GitHub Actions allows external actions and requires full-length commit-SHA pinning. Six workflow references were pinned; `apple-actions/authenticate-app-store@v2` remains unresolved in the iOS workflow. |
-| Local checkout | Clean nested repository at `9d02caa`; the outer gitlink still needs a separate canonical-source decision. |
+| Local checkout | Clean nested repository at the latest pushed branch tip; the outer gitlink still needs a separate canonical-source decision. |
 | Verification | PostgreSQL Crawlee integration coverage passed in CI; the separate lint/test/build job still fails the known AI-access assertion, and the local build path is affected by the `tsx`/`uv_os_get_passwd ENOMEM` environment issue. |
 | Security | 28 open Dependabot alerts on GitHub: 1 critical, 18 high, 9 moderate. Code scanning is not configured. |
 | Public briefing | Validator and renderer exist; source register and published story set are empty. |

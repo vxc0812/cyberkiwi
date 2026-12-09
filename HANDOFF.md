@@ -4,15 +4,15 @@
 
 - Project: `cyberkiwi-client`
 - Local branch: `security-hardening-2026-11`
-- Local commit: `9d02caa` (`docs: close crawl persistence milestone`)
+- Local commit: latest pushed branch tip (see the nested repository log for the exact commit)
 - Remote: `origin/security-hardening-2026-11`
 - Status: clean development checkout, synchronized with `origin/security-hardening-2026-11`; not a release checkout.
 - Current status summary: [`../CYBERKIWI_CURRENT_STATUS.md`](../CYBERKIWI_CURRENT_STATUS.md)
 - Live application: [https://cyberkiwi-production.up.railway.app](https://cyberkiwi-production.up.railway.app)
 
-The GitHub default branch is separate from this checkout. GitHub `main` is at `f804880` and has 3/3 checks passing. The security-hardening branch is at `9d02caa`, is reported as 136 commits ahead and 17 behind `main`, and has no open pull request. Its latest deployment remains gated by CI. Resolve that release-line decision before merging further changes.
+The GitHub default branch is separate from this checkout. GitHub `main` is at `f804880` and has 3/3 checks passing. The security-hardening branch is clean and pushed, is reported as 136 commits ahead and 17 behind `main`, and has no open pull request. Its latest deployment remains gated by CI. Resolve that release-line decision before merging further changes.
 
-The outer workspace also contains a nested Git repository. The outer gitlink and the checked-out client commit do not currently match. The nested client worktree is clean at `9d02caa`; preserve the outer gitlink until the owner decides whether the nested repository should be reconciled or archived as the canonical source.
+The outer workspace also contains a nested Git repository. The outer gitlink and the checked-out client commit do not currently match. The nested client worktree is clean at the latest pushed branch tip; preserve the outer gitlink until the owner decides whether the nested repository should be reconciled or archived as the canonical source.
 
 ## Production status
 
