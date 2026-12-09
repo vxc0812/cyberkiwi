@@ -37,6 +37,7 @@ model Source {
 
   feeds             Feed[]
   evidenceArtifacts EvidenceArtifact[]
+  crawlJobs         CrawlJob[]
 }
 
 /// One RSS/Atom endpoint belonging to a source. Holds fetch and health state.
@@ -99,6 +100,7 @@ model Article {
   claims            Claim[]
   geoContexts       GeoContext[]
   enrichmentJobs    EnrichmentJob[]
+  crawlJobs         CrawlJob[]
   cves              ArticleCve[]
   techniques        ArticleTechnique[]
   entities          ArticleEntity[]
@@ -168,6 +170,86 @@ model IngestionRun {
 
   @@index([feedId, startedAt])
   @@index([status, startedAt])
+}
+
+enum CrawlMode {
+  ARTICLE_RESOLUTION
+  ADVISORY_INDEX
+  SITEMAP
+  DYNAMIC_ADVISORY
+}
+
+enum CrawlJobState {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  BLOCKED
+  CANCELLED
+}
+
+enum CrawlAttemptState {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  BLOCKED
+}
+
+/// Durable unit of approved web-source work. The permission snapshot is captured
+/// when the job is queued so retries cannot silently inherit a changed policy.
+model CrawlJob {
+  id                 String        @id @default(uuid()) @db.Uuid
+  sourceId           String        @db.Uuid
+  articleId          String?       @db.Uuid
+  targetUrl          String
+  mode               CrawlMode
+  state              CrawlJobState @default(QUEUED)
+  priority           Int           @default(0)
+  depth              Int           @default(0)
+  maxAttempts        Int           @default(3)
+  attemptCount       Int           @default(0)
+  nextAttemptAt      DateTime      @default(now())
+  permissionSnapshot Json
+  lastErrorCode      String?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  source  Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  article Article? @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  attempts CrawlAttempt[]
+
+  @@index([state, nextAttemptAt, priority])
+  @@index([sourceId, state])
+  @@index([articleId])
+  @@index([targetUrl])
+}
+
+/// One bounded request attempt for a CrawlJob. The attempt retains the
+/// observable result without storing response bodies in the crawl queue.
+model CrawlAttempt {
+  id                 String             @id @default(uuid()) @db.Uuid
+  jobId              String             @db.Uuid
+  attemptNumber      Int
+  state              CrawlAttemptState  @default(RUNNING)
+  startedAt          DateTime           @default(now())
+  finishedAt         DateTime?
+  responseStatus     Int?
+  finalUrl           String?
+  parserVersion      String?
+  contentHash        String?
+  bytesRead          Int?
+  errorCode          String?
+  retentionDecision  String?
+  createdAt          DateTime           @default(now())
+
+  job CrawlJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, attemptNumber])
+  @@index([jobId, startedAt])
+  @@index([state, startedAt])
+  @@index([contentHash])
 }
 
 // ---------------------------------------------------------------------------
