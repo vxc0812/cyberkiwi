@@ -23,9 +23,9 @@ export const DEFAULT_BLOCKS: DynamicBlock[] = [
   },
   {
     id: 'block_ai',
-    title: '🤖 AI Radar, Gemini & Innovation',
+    title: '🤖 AI Radar & Innovation',
     categoryFilter: 'ai',
-    filterKeyword: 'AI|artificial intelligence|Gemini|ChatGPT|OpenAI|LLM|DeepMind|Machine Learning|NVIDIA',
+    filterKeyword: 'AI|artificial intelligence|ChatGPT|OpenAI|LLM|DeepMind|Machine Learning|NVIDIA',
     layout: 'compact',
     itemCount: 5,
     autoRefreshSec: 120,

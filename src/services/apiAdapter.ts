@@ -3,8 +3,6 @@ import { NewsItem, RssFeed } from '../types';
 import { normalizeFetchTarget } from '../utils/fetchTarget';
 import { aiAuthHeaders } from '../utils/aiAuth';
 import { apiFetch, getApiBaseUrl } from './apiClient';
-import { nativeAiMode } from './aiPolicy';
-import { getDefaultAiKeyStore } from './aiKeyStoreFactory';
 import { configuredApiBaseUrl } from './cyberkiwiApi';
 
 export { getApiBaseUrl };
@@ -272,10 +270,8 @@ export async function summarizeBlockWithAi(
   topic?: string,
   isMultiSourceStory?: boolean
 ): Promise<{ success: boolean; summary?: string; error?: string }> {
-  const keyStore = await getDefaultAiKeyStore();
-  const hasUserKey = Boolean(await keyStore.get());
-  if (isNativePlatform() && nativeAiMode({ hasUserKey, apiBase: nativeApiBase() }) === 'fallback') {
-    // Local digest for native builds without the user's key or without an API address
+  if (isNativePlatform() && !nativeApiBase()) {
+    // Local digest for native builds without an API address
     const digest = [
       `📌 **Síntese Editorial (${items.length} manchetes):**`,
       ...items.slice(0, 4).map((i) => `• **${i.sourceName}**: ${i.title}`),
@@ -287,7 +283,7 @@ export async function summarizeBlockWithAi(
   try {
     const res = await apiFetch('/api/ai/summarize', {
       method: 'POST',
-      headers: await aiAuthHeaders(keyStore),
+      headers: await aiAuthHeaders(),
       body: JSON.stringify({ items, topic, isMultiSourceStory }),
     });
     return await res.json();
@@ -299,15 +295,13 @@ export async function summarizeBlockWithAi(
 export async function rewriteHeadlinesWithAi(
   items: Pick<NewsItem, 'id' | 'sourceName' | 'title'>[],
 ): Promise<{ success: boolean; rewrites?: Record<string, string>; error?: string }> {
-  const keyStore = await getDefaultAiKeyStore();
-  const hasUserKey = Boolean(await keyStore.get());
-  if (isNativePlatform() && nativeAiMode({ hasUserKey, apiBase: nativeApiBase() }) === 'fallback') {
+  if (isNativePlatform() && !nativeApiBase()) {
     return { success: false, error: 'Configure the CyberKiwi server to polish headlines.' };
   }
   try {
     const res = await apiFetch('/api/ai/rewrite-headlines', {
       method: 'POST',
-      headers: await aiAuthHeaders(keyStore),
+      headers: await aiAuthHeaders(),
       body: JSON.stringify({ items: items.slice(0, 12) }),
     });
     return await res.json();
@@ -318,12 +312,10 @@ export async function rewriteHeadlinesWithAi(
 
 // 4. AI Curate Block
 export async function curateBlockWithAi(userPrompt: string): Promise<{ success: boolean; blockConfig?: any; error?: string }> {
-  const keyStore = await getDefaultAiKeyStore();
-  const hasUserKey = Boolean(await keyStore.get());
-  if (isNativePlatform() && nativeAiMode({ hasUserKey, apiBase: nativeApiBase() }) === 'fallback') {
+  if (isNativePlatform() && !nativeApiBase()) {
     const lower = userPrompt.toLowerCase();
     let categoryFilter = 'all';
-    if (/ia|inteligencia artificial|ai|machine learning|gpt|gemini|deep learning/i.test(lower)) categoryFilter = 'ai';
+    if (/ia|inteligencia artificial|ai|machine learning|gpt|deep learning/i.test(lower)) categoryFilter = 'ai';
     else if (/tech|tecnologia|software|programação|apple|google|gadget/i.test(lower)) categoryFilter = 'tech';
     else if (/brasil|política|governo|stf|nacional/i.test(lower)) categoryFilter = 'brazil';
     else if (/mercado|economia|dolar|bolsa|ações|invest|cripto|bitcoin/i.test(lower)) categoryFilter = 'finance';
@@ -345,7 +337,7 @@ export async function curateBlockWithAi(userPrompt: string): Promise<{ success: 
   try {
     const res = await apiFetch('/api/ai/curate', {
       method: 'POST',
-      headers: await aiAuthHeaders(keyStore),
+      headers: await aiAuthHeaders(),
       body: JSON.stringify({ userPrompt }),
     });
     return await res.json();
@@ -356,9 +348,7 @@ export async function curateBlockWithAi(userPrompt: string): Promise<{ success: 
 
 // 5. AI Translate Text
 export async function translateWithAi(title: string, content: string): Promise<{ success: boolean; translation?: string; error?: string }> {
-  const keyStore = await getDefaultAiKeyStore();
-  const hasUserKey = Boolean(await keyStore.get());
-  if (isNativePlatform() && nativeAiMode({ hasUserKey, apiBase: nativeApiBase() }) === 'fallback') {
+  if (isNativePlatform() && !nativeApiBase()) {
     return {
       success: false,
       error: 'Configure o servidor OpenRouter para traduzir no Android.',
@@ -368,7 +358,7 @@ export async function translateWithAi(title: string, content: string): Promise<{
   try {
     const res = await apiFetch('/api/ai/translate', {
       method: 'POST',
-      headers: await aiAuthHeaders(keyStore),
+      headers: await aiAuthHeaders(),
       body: JSON.stringify({ title, content }),
     });
     return await res.json();

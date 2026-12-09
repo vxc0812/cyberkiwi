@@ -10,7 +10,7 @@
  */
 import { Capacitor } from '@capacitor/core';
 import { apiFetch, authedFetch, reloadCsrfToken, setAccessToken, setCsrfToken, setRefreshHandler } from './apiClient';
-import { getSecureValuePort } from './aiKeyStoreFactory';
+import { getSecureValuePort } from './secureStorage';
 
 export interface AuthUser {
   id: string;

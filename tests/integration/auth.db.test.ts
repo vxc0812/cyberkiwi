@@ -15,7 +15,7 @@ import { createCorsMiddleware } from '../../server/http/cors';
 import { createInvite, revokeInvite } from '../../server/auth/invites';
 import { hashPassword, verifyPassword } from '../../server/auth/password';
 import { createSession, revokeSession, sha256Hex } from '../../server/auth/session';
-import { requireAiCaller, fingerprintKey, BYOK_HEADER } from '../../server/aiGuard';
+import { requireAiCaller } from '../../server/aiGuard';
 import { consumeQuota } from '../../server/aiQuota';
 
 const url = databaseUrl();
@@ -53,8 +53,8 @@ function buildApp(): express.Express {
   app.use('/api/devices', createDevicesRouter(db));
   app.post(
     '/api/probe-ai',
-    requireAiCaller({ db, platformKeyConfigured: () => true, limits: { byokPerDay: 2, userPerDay: 100, platformPerDay: 100 } }),
-    (req, res) => res.json({ kind: res.locals.aiCaller.kind, headerSeen: req.headers[BYOK_HEADER] ?? null })
+    requireAiCaller({ db, platformKeyConfigured: () => true, limits: { userPerDay: 100, platformPerDay: 100 } }),
+    (_req, res) => res.json({ kind: res.locals.aiCaller.kind })
   );
   return app;
 }
@@ -401,45 +401,6 @@ async function main(): Promise<void> {
       const ownAuth = { Authorization: `Bearer ${session.json.accessToken}` };
       assert.equal((await call('DELETE', `/api/devices/${device.id}`, { headers: ownAuth })).status, 200);
       assert.equal((await call('DELETE', `/api/devices/${device.id}`, { headers: ownAuth })).status, 404);
-    });
-
-    await check('BYOK over HTTP: the key is redacted before the handler, and malformed keys are refused', async () => {
-      const key = 'AIza' + 'K'.repeat(35);
-      const ok = await call('POST', '/api/probe-ai', { headers: { [BYOK_HEADER]: key }, body: {} });
-      assert.equal(ok.status, 200);
-      assert.equal(ok.json.kind, 'byok');
-      assert.equal(ok.json.headerSeen, null, 'the handler never sees the key header');
-      assert.equal(ok.text.includes(key), false);
-      const bad = await call('POST', '/api/probe-ai', { headers: { [BYOK_HEADER]: 'nope' }, body: {} });
-      assert.equal(bad.status, 400);
-    });
-
-    await check('quota: BYOK counts persist across a restart (a new database client)', async () => {
-      const key = 'AIza' + 'Q'.repeat(35);
-      const first = await call('POST', '/api/probe-ai', { headers: { [BYOK_HEADER]: key }, body: {} });
-      assert.equal(first.status, 200);
-      const second = await call('POST', '/api/probe-ai', { headers: { [BYOK_HEADER]: key }, body: {} });
-      assert.equal(second.status, 200);
-      const third = await call('POST', '/api/probe-ai', { headers: { [BYOK_HEADER]: key }, body: {} });
-      assert.equal(third.status, 429, 'limit of 2 reached');
-
-      // A fresh client and a fresh app simulate a restart or a second replica.
-      const restarted = createPrisma(url);
-      const guard = requireAiCaller({ db: restarted, platformKeyConfigured: () => true, limits: { byokPerDay: 2 } });
-      let status = 0;
-      let called = false;
-      const req = { headers: { [BYOK_HEADER]: key }, get: (n: string) => (n.toLowerCase() === BYOK_HEADER ? key : undefined) } as any;
-      const res = {
-        locals: {} as Record<string, unknown>,
-        status(code: number) { status = code; return this; },
-        json() { return this; },
-        set() { return this; },
-      } as any;
-      await guard(req, res, () => { called = true; });
-      assert.equal(called, false, 'the restarted client still sees today\'s count');
-      assert.equal(status, 429);
-      await restarted.$disconnect();
-      assert.equal(await db.aiQuotaUsage.count({ where: { identity: `byok:${fingerprintKey(key)}` } }), 1);
     });
 
     await check('quota: the atomic counter never exceeds the limit under concurrency', async () => {

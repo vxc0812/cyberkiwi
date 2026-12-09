@@ -51,7 +51,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
     {
       title: '🤖 Inteligência Artificial & LLMs',
       categoryFilter: 'ai',
-      filterKeyword: 'IA|AI|inteligência artificial|Gemini|ChatGPT|OpenAI',
+      filterKeyword: 'IA|AI|inteligência artificial|ChatGPT|OpenAI',
       layout: 'compact' as BlockLayout,
       itemCount: 6,
       accentColor: 'purple',
@@ -81,7 +81,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
     {
       title: '🤖 Artificial Intelligence & LLMs',
       categoryFilter: 'ai',
-      filterKeyword: 'AI|artificial intelligence|Gemini|ChatGPT|OpenAI|LLM|Machine Learning',
+      filterKeyword: 'AI|artificial intelligence|ChatGPT|OpenAI|LLM|Machine Learning',
       layout: 'compact' as BlockLayout,
       itemCount: 6,
       accentColor: 'purple',
@@ -269,7 +269,7 @@ export const CreateBlockModal: React.FC<CreateBlockModalProps> = ({
               {t.createBlock.keywords}
             </label>
             <p className="text-sm text-neutral-400 mb-1.5">
-              {language === 'pt' ? 'Use barras verticais para termos alternativos (ex: OpenAI|Gemini|DeepMind)' : 'Use vertical bars for alternative keywords (e.g. OpenAI|Gemini|DeepMind)'}
+              {language === 'pt' ? 'Use barras verticais para termos alternativos (ex: OpenAI|DeepMind)' : 'Use vertical bars for alternative keywords (e.g. OpenAI|DeepMind)'}
             </p>
             <input
               id="block-keyword-input"

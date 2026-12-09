@@ -17,14 +17,29 @@ Clients do not perform feed ingestion. Until the read API below exists, the exis
 
 Enums: `IngestionStatus` = `RUNNING | SUCCEEDED | PARTIAL | FAILED | SKIPPED`; `IngestionTrigger` = `SCHEDULED | MANUAL`.
 
+### Evidence-chain extension (planned)
+
+CyberKiwi is being built as **security and global news with an evidence chain**. A future contract version will capture approved source material as `EvidenceArtifact` records and connect it to `Claim`, `VerificationRun`, `ArchiveSnapshot`, `TranslationArtifact`, and `GeoContext` records. The extension must preserve the network-safety, permission, retention, and indicator-lane boundaries below; it does not authorize fetching additional URLs or media.
+
+- An artifact records its source, canonical URL, retrieved/published times, content hash, language, permissions snapshot, and retention state.
+- Claims are atomic assertions and must retain their evidence links, verification state, uncertainty, and correction history.
+- Archive, translation, OCR, media-analysis, and geographic outputs remain derived records with method/provider/version metadata.
+- Raw IOC observations remain bounded and expiring evidence, never ordinary stories.
+
 ## 2. Network rules
 
-- Every outbound request goes through `safeFetchText` in `server/netSafety.ts`. Workers must not create their own HTTP clients.
+- Every current feed-worker request goes through `safeFetchText` in `server/netSafety.ts`. Workers must not create an unreviewed HTTP client.
 - Scheme must be `http` or `https`.
 - Private, loopback, link-local, multicast, and reserved addresses are refused at DNS-resolution time, for IPv4, IPv6, and IPv4-mapped IPv6.
 - Redirects are followed manually, and each hop is validated again.
 - Responses are capped at `FEED_MAX_BYTES` (2 MB). Requests time out after `FEED_FETCH_TIMEOUT_MS` (8 s).
 - Conditional requests send `If-None-Match` and `If-Modified-Since` from the stored feed state. A `304` is a success.
+
+### Planned Crawlee extension
+
+The planned Crawlee web-source lane has a separate contract in [`crawlee-integration-plan.md`](crawlee-integration-plan.md). It may not bypass the network guarantees above. A production adapter must enforce equivalent URL, DNS, redirect, response-size, timeout, credential, domain, and egress rules for every request and redirect.
+
+Crawlee targets come only from approved source-register entries or article records created by the story lane. The worker must not accept arbitrary client URLs or visit raw indicator values. Crawled results enter the evidence-chain records only after permission, retention, and deduplication checks pass.
 
 ## 3. Item normalization
 
@@ -112,3 +127,5 @@ Ordering keys: `Article.sortAt` and `Story.sortAt` are the publish date, falling
 - Authentication for end users (Phase 2). The operator token is a temporary guard, and the read API is not yet protected for public deployment.
 - Full-text article bodies. Only excerpts are stored.
 - Client-side feed editing. It stays local until authenticated write endpoints exist.
+- The six evidence-chain records and their migrations. They are planned for the next contract version; do not claim they are currently persisted.
+- Crawlee web-source crawling. It requires the separate contract, persistence model, network-policy adapter, and acceptance tests described in [`crawlee-integration-plan.md`](crawlee-integration-plan.md).

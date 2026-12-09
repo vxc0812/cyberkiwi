@@ -172,6 +172,21 @@ export function describeApiError(code: string): string {
       return 'CyberKiwi content is temporarily unavailable. Showing saved stories.';
     case 'unauthorized':
       return 'Sign in to load CyberKiwi stories.';
+    case 'invalid_limit':
+      return 'CyberKiwi rejected the story request because its page size is invalid.';
+    case 'invalid_cursor':
+      return 'CyberKiwi could not continue that story page. Refresh to start again.';
+    case 'invalid_filter':
+      return 'CyberKiwi rejected one of the story filters. Refresh and try again.';
+    case 'invalid_feed_id':
+    case 'invalid_id':
+      return 'CyberKiwi rejected the requested story or source.';
+    case 'invalid_status':
+      return 'CyberKiwi rejected the requested status filter.';
+    case 'method_not_allowed':
+      return 'CyberKiwi rejected that operation.';
+    case 'not_found':
+      return 'CyberKiwi could not find the requested story.';
     case 'bad_response':
     case 'http_error':
       return 'CyberKiwi returned an unexpected response. Showing saved stories.';

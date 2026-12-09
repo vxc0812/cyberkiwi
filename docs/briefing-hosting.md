@@ -4,7 +4,7 @@ Status: decided for the pilot. The static host vendor is an operator choice stil
 
 ## Decision
 
-The public briefing is served as static files from `dist/briefing`, on its own host. It is not served by the Express server (`server.cjs`).
+The public briefing is served as static files from `dist/briefing`, on its own host. It is not served by the Express server (`server.cjs`). Published records must eventually include the shared evidence-chain state; the static host must never expose raw artifacts, private verification notes, or unapproved source material.
 
 The Express server is the practitioner application's backend. Its SPA fallback answers unknown paths with HTML, so `/stories/<slug>` would return the app shell instead of a 404. Its fetch endpoints, including `/api/rss` and `/api/article/extract`, are open to the public and are not part of the briefing. Keep that server off any public host for the briefing.
 
@@ -34,6 +34,6 @@ CI runs this check after the build. See `.github/workflows/briefing.yml`.
 
 The static briefing does not expose the Express routes, so the pilot can proceed without these. They are hard gates: none may be skipped if the Express backend is deployed on a public host.
 
-- **F5, BYOK quota rows (accepted for the static pilot only).** Unauthenticated requests with well-formed Gemini-shaped keys insert quota rows and trigger outbound calls. Before the Express backend is public, either validate the key before consuming quota, or charge only after upstream success, and add a retention job for `AiQuotaUsage` rows.
+- **AI quota retention (accepted for the static pilot only).** Before the Express backend is public, add a retention job for `AiQuotaUsage` rows and confirm that provider-side AI requests are limited to the approved OpenRouter integration.
 - **Re-scan.** The security scan must cover the revision being deployed, with its findings resolved or accepted in writing.
 - **Database integration suites.** `npm run test:db` must pass on that revision in CI.

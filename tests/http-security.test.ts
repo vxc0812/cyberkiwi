@@ -76,10 +76,9 @@ async function main(): Promise<void> {
     assert.equal(corsHeadersFor(undefined, PROD), null);
   });
 
-  await check('CORS: the allowlist includes X-User-AI-Key and X-CSRF-Token so BYOK and CSRF preflights pass', () => {
+  await check('CORS: the allowlist includes Authorization and X-CSRF-Token for AI and CSRF preflights', () => {
     const h = corsHeadersFor(PROD_ORIGIN, PROD)!;
     const allowed = h['Access-Control-Allow-Headers'].split(',').map((s) => s.trim().toLowerCase());
-    assert.ok(allowed.includes('x-user-ai-key'));
     assert.ok(allowed.includes('x-csrf-token'));
     assert.ok(allowed.includes('content-type'));
     assert.ok(allowed.includes('authorization'));
@@ -89,19 +88,19 @@ async function main(): Promise<void> {
 
   const prod = await startApp(PROD);
   try {
-    await check('BYOK preflight over HTTP: allowed origin gets 204 with credentials and X-User-AI-Key allowed', async () => {
+    await check('AI preflight over HTTP: allowed origin gets 204 with credentials and Authorization allowed', async () => {
       const res = await fetch(`${prod.base}/api/echo`, {
         method: 'OPTIONS',
         headers: {
           Origin: PROD_ORIGIN,
           'Access-Control-Request-Method': 'POST',
-          'Access-Control-Request-Headers': 'content-type, x-user-ai-key, x-csrf-token',
+          'Access-Control-Request-Headers': 'content-type, authorization, x-csrf-token',
         },
       });
       assert.equal(res.status, 204);
       assert.equal(res.headers.get('access-control-allow-origin'), PROD_ORIGIN);
       assert.equal(res.headers.get('access-control-allow-credentials'), 'true');
-      assert.match(res.headers.get('access-control-allow-headers') ?? '', /X-User-AI-Key/);
+      assert.match(res.headers.get('access-control-allow-headers') ?? '', /Authorization/);
     });
 
     await check('preflight from a foreign origin is refused and gets no allow-origin header', async () => {

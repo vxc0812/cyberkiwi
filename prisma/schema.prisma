@@ -35,23 +35,24 @@ model Source {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  feeds Feed[]
+  feeds             Feed[]
+  evidenceArtifacts EvidenceArtifact[]
 }
 
 /// One RSS/Atom endpoint belonging to a source. Holds fetch and health state.
 model Feed {
-  id                   String  @id @default(uuid()) @db.Uuid
-  sourceId             String  @db.Uuid
-  url                  String  @unique
-  title                String?
-  category             String
-  language             String  @default("en")
-  active               Boolean @default(true)
+  id                       String  @id @default(uuid()) @db.Uuid
+  sourceId                 String  @db.Uuid
+  url                      String  @unique
+  title                    String?
+  category                 String
+  language                 String  @default("en")
+  active                   Boolean @default(true)
   /// Operator-approved feed whose items may trigger breaking alerts. Feed text alone never establishes this.
   trustedForBreakingAlerts Boolean @default(false)
   /// Why the feed is intentionally inactive (catalog decision). Null for active feeds.
-  disabledReason       String?
-  fetchIntervalMinutes Int     @default(15)
+  disabledReason           String?
+  fetchIntervalMinutes     Int     @default(15)
 
   etag         String?
   lastModified String?
@@ -65,10 +66,10 @@ model Feed {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  source   Source         @relation(fields: [sourceId], references: [id], onDelete: Cascade)
-  articles Article[]
+  source       Source            @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  articles     Article[]
   trustChanges FeedTrustChange[]
-  runs     IngestionRun[]
+  runs         IngestionRun[]
 
   @@index([active, lastAttemptAt])
 }
@@ -92,13 +93,16 @@ model Article {
   firstSeenAt  DateTime  @default(now())
   lastSeenAt   DateTime  @default(now())
 
-  feed           Feed               @relation(fields: [feedId], references: [id], onDelete: Cascade)
-  storyLink      StoryArticle?
-  enrichmentJobs EnrichmentJob[]
-  cves           ArticleCve[]
-  techniques     ArticleTechnique[]
-  entities       ArticleEntity[]
-  sortAt         DateTime           @default(now())
+  feed              Feed               @relation(fields: [feedId], references: [id], onDelete: Cascade)
+  storyLink         StoryArticle?
+  evidenceArtifacts EvidenceArtifact[]
+  claims            Claim[]
+  geoContexts       GeoContext[]
+  enrichmentJobs    EnrichmentJob[]
+  cves              ArticleCve[]
+  techniques        ArticleTechnique[]
+  entities          ArticleEntity[]
+  sortAt            DateTime           @default(now())
 
   @@unique([feedId, externalId])
   @@index([canonicalUrl])
@@ -118,7 +122,10 @@ model Story {
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 
-  articles StoryArticle[]
+  articles          StoryArticle[]
+  evidenceArtifacts EvidenceArtifact[]
+  claims            Claim[]
+  geoContexts       GeoContext[]
 
   clusterKey String   @unique
   sortAt     DateTime @default(now())
@@ -161,6 +168,205 @@ model IngestionRun {
 
   @@index([feedId, startedAt])
   @@index([status, startedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Evidence chain: claim-level provenance for security and global news
+// ---------------------------------------------------------------------------
+
+/// Source material captured under a source-register decision. This is a record
+/// type foundation; ingestion does not populate it until the evidence-chain
+/// contract and permissions workflow are wired in.
+model EvidenceArtifact {
+  id               String    @id @default(uuid()) @db.Uuid
+  sourceId         String?   @db.Uuid
+  articleId        String?   @db.Uuid
+  storyId          String?   @db.Uuid
+  kind             String
+  canonicalUrl     String?
+  providerRecordId String?
+  title            String?
+  excerpt          String?
+  contentHash      String?
+  language         String?
+  publishedAt      DateTime?
+  retrievedAt      DateTime  @default(now())
+  permissions      Json?
+  retentionState   String    @default("pending")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  source           Source?                @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  article          Article?               @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  story            Story?                 @relation(fields: [storyId], references: [id], onDelete: SetNull)
+  claims           ClaimEvidence[]
+  verificationRuns VerificationArtifact[]
+  archiveSnapshots ArchiveSnapshot[]
+  translations     TranslationArtifact[]  @relation("SourceArtifactTranslations")
+  geoContexts      GeoContext[]
+
+  @@index([sourceId, retrievedAt])
+  @@index([articleId])
+  @@index([storyId])
+  @@index([contentHash])
+  @@index([retentionState])
+}
+
+/// Atomic assertion used in a story, briefing, alert, or analyst view.
+model Claim {
+  id         String    @id @default(uuid()) @db.Uuid
+  storyId    String?   @db.Uuid
+  articleId  String?   @db.Uuid
+  text       String
+  claimType  String
+  status     String    @default("unverified")
+  confidence Float?
+  reviewedAt DateTime?
+  reviewedBy String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  story            Story?                @relation(fields: [storyId], references: [id], onDelete: SetNull)
+  article          Article?              @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  evidence         ClaimEvidence[]
+  verificationRuns VerificationClaim[]
+  translations     TranslationArtifact[] @relation("ClaimTranslations")
+  geoContexts      GeoContext[]
+
+  @@index([storyId, status])
+  @@index([articleId, status])
+  @@index([status, updatedAt])
+}
+
+/// Many-to-many link between a claim and supporting or contradicting evidence.
+model ClaimEvidence {
+  claimId          String   @db.Uuid
+  artifactId       String   @db.Uuid
+  role             String   @default("supports")
+  independentGroup String?
+  createdAt        DateTime @default(now())
+
+  claim    Claim            @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  artifact EvidenceArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@id([claimId, artifactId])
+  @@index([artifactId])
+}
+
+/// One recorded verification attempt. Scores are assessments, not proof.
+model VerificationRun {
+  id          String   @id @default(uuid()) @db.Uuid
+  method      String
+  provider    String?
+  toolVersion String?
+  result      String
+  confidence  Float?
+  checks      Json?
+  notes       String?
+  reviewer    String?
+  performedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  claims    VerificationClaim[]
+  artifacts VerificationArtifact[]
+
+  @@index([performedAt])
+  @@index([result, performedAt])
+}
+
+model VerificationClaim {
+  verificationRunId String  @db.Uuid
+  claimId           String  @db.Uuid
+  result            String?
+
+  verificationRun VerificationRun @relation(fields: [verificationRunId], references: [id], onDelete: Cascade)
+  claim           Claim           @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@id([verificationRunId, claimId])
+  @@index([claimId])
+}
+
+model VerificationArtifact {
+  verificationRunId String  @db.Uuid
+  artifactId        String  @db.Uuid
+  role              String?
+
+  verificationRun VerificationRun  @relation(fields: [verificationRunId], references: [id], onDelete: Cascade)
+  artifact        EvidenceArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@id([verificationRunId, artifactId])
+  @@index([artifactId])
+}
+
+/// Historical version or pointer for an evidence artifact.
+model ArchiveSnapshot {
+  id               String   @id @default(uuid()) @db.Uuid
+  artifactId       String   @db.Uuid
+  provider         String
+  snapshotUrl      String?
+  storageReference String?
+  capturedAt       DateTime @default(now())
+  contentHash      String?
+  availability     String   @default("unknown")
+  permissions      Json?
+  retentionState   String   @default("pending")
+  createdAt        DateTime @default(now())
+
+  artifact EvidenceArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@index([artifactId, capturedAt])
+  @@index([provider, capturedAt])
+}
+
+/// Traceable translation or OCR-derived representation of source material.
+model TranslationArtifact {
+  id               String   @id @default(uuid()) @db.Uuid
+  sourceArtifactId String   @db.Uuid
+  claimId          String?  @db.Uuid
+  sourceLanguage   String
+  targetLanguage   String
+  text             String?
+  provider         String?
+  model            String?
+  qualityState     String   @default("unreviewed")
+  humanReviewed    Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  sourceArtifact EvidenceArtifact @relation("SourceArtifactTranslations", fields: [sourceArtifactId], references: [id], onDelete: Cascade)
+  claim          Claim?           @relation("ClaimTranslations", fields: [claimId], references: [id], onDelete: SetNull)
+
+  @@index([sourceArtifactId, targetLanguage])
+  @@index([claimId])
+}
+
+/// Location context with explicit method, precision, uncertainty, and scope.
+model GeoContext {
+  id          String   @id @default(uuid()) @db.Uuid
+  storyId     String?  @db.Uuid
+  articleId   String?  @db.Uuid
+  artifactId  String?  @db.Uuid
+  claimId     String?  @db.Uuid
+  scope       String   @default("event")
+  region      String?
+  countryCode String?
+  latitude    Float?
+  longitude   Float?
+  boundingBox Json?
+  precision   String?
+  method      String
+  confidence  Float?
+  ambiguity   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  story    Story?            @relation(fields: [storyId], references: [id], onDelete: SetNull)
+  article  Article?          @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  artifact EvidenceArtifact? @relation(fields: [artifactId], references: [id], onDelete: SetNull)
+  claim    Claim?            @relation(fields: [claimId], references: [id], onDelete: SetNull)
+
+  @@index([storyId, scope])
+  @@index([articleId, scope])
+  @@index([countryCode])
 }
 
 // ---------------------------------------------------------------------------

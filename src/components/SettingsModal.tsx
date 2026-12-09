@@ -7,8 +7,6 @@ import {
   requestNotificationPermission,
   sendNativeNotification,
 } from '../services/notificationService';
-import { checkServerAiStatus } from '../services/apiAdapter';
-import { AiKeySection } from './AiKeySection';
 import { AuthPanel } from './AuthPanel';
 
 interface SettingsModalProps {
@@ -47,8 +45,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [keywordInput, setKeywordInput] = useState('');
   const [permissionState, setPermissionState] = useState<'granted' | 'denied' | 'prompt' | 'unsupported'>('prompt');
-  const [isValidatingGemini, setIsValidatingGemini] = useState<boolean>(false);
-  const [geminiValidation, setGeminiValidation] = useState<{ status: 'idle' | 'valid' | 'invalid'; message?: string }>({ status: 'idle' });
   const [autoStart, setAutoStart] = useState<boolean>(settings.launchOnStartup ?? false);
   const [minimizeToTray, setMinimizeToTray] = useState<boolean>(settings.minimizeToTray ?? true);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -141,46 +137,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         message: success ? t.toast.testMessage : `${t.toast.testMessage} (In-App)`,
         type: 'info',
       });
-    }
-  };
-
-  const handleValidateGemini = async () => {
-    setIsValidatingGemini(true);
-    setGeminiValidation({ status: 'idle' });
-
-    try {
-      const result = await checkServerAiStatus();
-      if (result.valid) {
-        setGeminiValidation({ status: 'valid', message: result.message });
-        if (onTriggerToast) {
-          onTriggerToast({
-            title: 'Google Gemini AI',
-            message: result.message,
-            type: 'success',
-          });
-        }
-      } else {
-        setGeminiValidation({ status: 'invalid', message: result.message });
-        if (onTriggerToast) {
-          onTriggerToast({
-            title: 'Google Gemini AI',
-            message: result.message,
-            type: 'warning',
-          });
-        }
-      }
-    } catch (err: any) {
-      const errMsg = err.message || t.settings.aiStatusUnavailable;
-      setGeminiValidation({ status: 'invalid', message: errMsg });
-      if (onTriggerToast) {
-        onTriggerToast({
-          title: 'Google Gemini AI',
-          message: errMsg,
-          type: 'warning',
-        });
-      }
-    } finally {
-      setIsValidatingGemini(false);
     }
   };
 
@@ -737,9 +693,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* Account: login, register, sign out */}
           <AuthPanel theme={settings.theme} />
-
-          {/* Your own Gemini key (stored in the Keychain/Keystore on native; memory on web unless encrypted) */}
-          <AiKeySection theme={settings.theme} />
 
           {/* Layout Grid Columns */}
           <div>

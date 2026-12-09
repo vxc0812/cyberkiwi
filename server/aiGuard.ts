@@ -2,12 +2,10 @@
  * Controls for the AI proxy routes: who may call, which key is spent, quotas, input bounds and
  * prompt delimiting.
  *
- * Three ways in, checked in this order:
- * 1. BYOK: the caller sends their own Gemini key in X-User-AI-Key. The server uses it for that one
- *    request and stores nothing. The platform's key is not spent, so only a per-key daily quota applies.
- * 2. A signed-in user (session cookie or bearer access token) spends the platform key under a per-user
+ * Two ways in, checked in this order:
+ * 1. A signed-in user (session cookie or bearer access token) spends the platform key under a per-user
  *    quota and a platform-wide budget.
- * 3. The desktop app's per-launch token (AI_ACCESS_TOKEN) spends the platform key under the desktop quota.
+ * 2. The desktop app's per-launch token (AI_ACCESS_TOKEN) spends the platform key under the desktop quota.
  *
  * Anything else gets 401. Feed and article text is wrapped in delimiters and treated as data, not
  * instructions (F39, F42, F53).
@@ -20,10 +18,6 @@ import { bearerToken, principalOf } from './auth/middleware';
 
 /** Minimum length for a configured token. Shorter values are ignored rather than trusted. */
 export const MIN_AI_TOKEN_LENGTH = 32;
-
-export const BYOK_HEADER = 'x-user-ai-key';
-/** Gemini API keys: "AIza" followed by 35 URL-safe characters. */
-const GEMINI_KEY_PATTERN = /^AIza[0-9A-Za-z_-]{35}$/;
 
 export const AI_LIMITS = {
   title: 300,
@@ -58,25 +52,15 @@ export function tokensMatch(given: string, expected: string): boolean {
   return timingSafeEqual(digest(given), digest(expected));
 }
 
-export function isWellFormedGeminiKey(value: string): boolean {
-  return GEMINI_KEY_PATTERN.test(value);
-}
-
-/** SHA-256 of a key. Used only to identify the key for quotas; the key itself is never stored. */
-export function fingerprintKey(key: string): string {
-  return createHash('sha256').update(key, 'utf8').digest('hex');
-}
-
 export type AiCaller =
-  | { kind: 'byok'; identity: string; userKey: string }
   | { kind: 'user'; identity: string }
   | { kind: 'desktop'; identity: string };
 
 export interface AiGuardOptions {
   db: Pick<PrismaClient, '$queryRaw'>;
-  /** True when the platform's own model-provider key is configured. BYOK works without it. */
+  /** True when the platform's own model-provider key is configured. */
   platformKeyConfigured: () => boolean;
-  limits?: { byokPerDay?: number; userPerDay?: number; desktopPerDay?: number; platformPerDay?: number };
+  limits?: { userPerDay?: number; desktopPerDay?: number; platformPerDay?: number };
   now?: () => Date;
 }
 
@@ -86,13 +70,10 @@ function envLimit(name: string, fallback: number): number {
 }
 
 /**
- * Resolves the caller, redacts the BYOK header from the request, applies quotas and stores the caller
- * in res.locals.aiCaller. The key is removed from req.headers first, so no later middleware or logger
- * can see it.
+ * Resolves the caller, applies quotas, and stores the caller in res.locals.aiCaller.
  */
 export function requireAiCaller(options: AiGuardOptions) {
   const limits = {
-    byokPerDay: options.limits?.byokPerDay ?? envLimit('AI_BYOK_DAILY_LIMIT', 500),
     userPerDay: options.limits?.userPerDay ?? envLimit('AI_USER_DAILY_LIMIT', 100),
     desktopPerDay: options.limits?.desktopPerDay ?? envLimit('AI_DAILY_LIMIT', 1_000),
     platformPerDay: options.limits?.platformPerDay ?? envLimit('AI_PLATFORM_DAILY_LIMIT', 1_000),
@@ -101,24 +82,6 @@ export function requireAiCaller(options: AiGuardOptions) {
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const byokKey = req.get(BYOK_HEADER);
-      delete req.headers[BYOK_HEADER];
-
-      if (byokKey !== undefined) {
-        if (!isWellFormedGeminiKey(byokKey)) {
-          res.status(400).json({ success: false, error: 'AI key format is not valid' });
-          return;
-        }
-        const identity = `byok:${fingerprintKey(byokKey)}`;
-        if (!(await consumeQuota(options.db, identity, limits.byokPerDay, now()))) {
-          res.status(429).json({ success: false, error: 'Daily AI quota reached for this key' });
-          return;
-        }
-        res.locals.aiCaller = { kind: 'byok', identity, userKey: byokKey } satisfies AiCaller;
-        next();
-        return;
-      }
-
       const principal = principalOf(res);
       if (principal) {
         if (!options.platformKeyConfigured()) {
@@ -160,7 +123,7 @@ export function requireAiCaller(options: AiGuardOptions) {
       }
 
       res.set('WWW-Authenticate', 'Bearer');
-      res.status(401).json({ success: false, error: 'Sign in, or send your own AI key' });
+      res.status(401).json({ success: false, error: 'Sign in, or use the desktop client' });
     } catch (err) {
       next(err);
     }

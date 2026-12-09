@@ -3,7 +3,6 @@ import { createAuthenticatedRequest } from '../src/services/authRequest';
 import { parseStoryDeepLink } from '../src/services/deepLink';
 import { enrichmentParams, storyQueryForBlock, createCyberkiwiApiClient } from '../src/services/cyberkiwiApi';
 import { ENRICHMENT_PRESETS } from '../src/services/enrichmentPresets';
-import { validateAiKey, saveAiKey, hasAiKey, clearAiKey, describeValidation } from '../src/services/aiKeyService';
 
 let failures = 0;
 async function check(name: string, fn: () => void | Promise<void>): Promise<void> {
@@ -19,7 +18,6 @@ async function check(name: string, fn: () => void | Promise<void>): Promise<void
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-const KEY = 'AIza' + 'Z'.repeat(35);
 
 async function main(): Promise<void> {
   await check('auth request: a 401 triggers one refresh and one retry, and the retry result is returned', async () => {
@@ -146,38 +144,6 @@ async function main(): Promise<void> {
         assert.ok(['minEpss', 'kev', 'severity', 'vendor', 'technique', 'cve'].includes(key), `${preset.title}: ${key}`);
       }
     }
-  });
-
-  await check('keys: a malformed key is refused before any request; a rejected key is never stored', async () => {
-    const seenBodies: string[] = [];
-    (globalThis as any).fetch = async (_url: string, init?: RequestInit) => {
-      seenBodies.push(String((init?.headers as Record<string, string>)?.['X-User-AI-Key'] ?? ''));
-      return json(200, { valid: false, error: 'invalid_key' });
-    };
-    assert.deepEqual(await validateAiKey('nope'), { valid: false, reason: 'format' });
-    assert.equal(seenBodies.length, 0, 'no request for a malformed key');
-
-    const rejected = await saveAiKey(KEY);
-    assert.deepEqual(rejected, { valid: false, reason: 'invalid_key' });
-    assert.equal(await hasAiKey(), false, 'a rejected key is not stored');
-    assert.match(describeValidation(rejected), /Google rejected/);
-  });
-
-  await check('keys: a valid key is stored only after the server accepts it, and clear removes it', async () => {
-    (globalThis as any).fetch = async () => json(200, { valid: true, model: 'gemini-2.0-flash' });
-    const saved = await saveAiKey(KEY);
-    assert.deepEqual(saved, { valid: true });
-    assert.equal(await hasAiKey(), true);
-    await clearAiKey();
-    assert.equal(await hasAiKey(), false);
-  });
-
-  await check('keys: rate limits and server trouble are reported distinctly and never store the key', async () => {
-    (globalThis as any).fetch = async () => json(429, { valid: false, error: 'rate_limited' });
-    assert.deepEqual(await validateAiKey(KEY), { valid: false, reason: 'rate_limited' });
-    (globalThis as any).fetch = async () => { throw new Error('offline'); };
-    assert.deepEqual(await validateAiKey(KEY), { valid: false, reason: 'network' });
-    assert.equal(await hasAiKey(), false);
   });
 
   if (failures > 0) {

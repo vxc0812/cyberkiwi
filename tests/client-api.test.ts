@@ -184,6 +184,8 @@ async function main() {
   await check('errors: messages are fixed per code and never echo server text', () => {
     assert.match(describeApiError('network'), /Could not reach/);
     assert.match(describeApiError('store_unavailable'), /temporarily unavailable/);
+    assert.match(describeApiError('invalid_filter'), /filter/);
+    assert.match(describeApiError('invalid_cursor'), /Refresh/);
     assert.match(describeApiError('whatever'), /request failed/);
   });
   await check('merge: later pages append without duplicating ids or reordering', () => {

@@ -116,7 +116,16 @@ Each replacement is checked at its use site. A `rounded-xl` on a card, or a `rou
 
 ## Data this pass depends on
 
-The Latest list, topic views, and story pages use only validated, editor-approved records. See the [publishing contract](content-plan.md#public-data-boundary).
+The Latest list, topic views, Global News, and story pages use only validated, editor-approved records with an evidence-chain and action state. See the [publishing contract](content-plan.md#public-data-boundary) and the [evidence-chain plan](evidence-chain-plan.md). The first implementation should reserve space for impact, action status, ordered next steps, claim status, source path, freshness, uncertainty, and, when available, archive, translation, and geographic context.
+
+## Evidence-chain interface contract
+
+- A story card may show a compact evidence state, but the reader can open the claim-level source path.
+- A story card shows whether the reader should act, check, monitor, or take no action.
+- The reader can see why the event may apply, the first safe step, prerequisites, and escalation conditions.
+- Reader mode preserves the original source language beside any translation and identifies AI-generated context separately from source material.
+- Corrections and archived versions remain discoverable without presenting superseded claims as current.
+- Geographic context distinguishes source origin, event location, and affected area; unknown or ambiguous locations remain explicit.
 
 ## Implementation order
 

@@ -1,6 +1,6 @@
 /**
  * AI proxy routes: summarize, curate, translate, chat and structured story assessment. Mounted in
- * server.ts behind requireAiAccess
+ * server.ts behind the OpenRouter access guard
  * and requireAiQuota. Every input is type-checked and length-bounded, and every piece of feed, article
  * or user text is wrapped in <untrusted> delimiters before it reaches the model.
  */
@@ -312,26 +312,7 @@ export async function handleSpeech(body: any, speech: SpeechFn): Promise<{
 }
 
 /**
- * Checks a Gemini key with one minimal generateContent call. The result is generic: the upstream
- * message is never returned, because it can echo parts of the request.
- */
-export async function handleValidateKey(generate: GenerateFn): Promise<{ status: number; json: unknown }> {
-  try {
-    await generate({ model: MODEL, contents: 'Reply with OK.', config: { maxOutputTokens: 4 } });
-    return { status: 200, json: { valid: true, model: MODEL } };
-  } catch (err: any) {
-    const status = Number(err?.status ?? err?.code);
-    const text = String(err?.message ?? '');
-    if (status === 429) return { status: 200, json: { valid: false, error: 'rate_limited' } };
-    if (status === 400 || status === 401 || status === 403 || /api key|API_KEY|permission/i.test(text)) {
-      return { status: 200, json: { valid: false, error: 'invalid_key' } };
-    }
-    return { status: 200, json: { valid: false, error: 'unavailable' } };
-  }
-}
-
-/**
- * Adapts the handlers to Express. The model client comes from the caller (BYOK key or platform key).
+ * Adapts the handlers to Express. The model client is the platform OpenRouter client.
  * Errors are logged server-side without the request, and a generic message is returned.
  */
 export function asRoute(

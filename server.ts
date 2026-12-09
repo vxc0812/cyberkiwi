@@ -1,8 +1,8 @@
 import express, { Request, Response as ExpressResponse, NextFunction } from 'express';
 import path from 'path';
 import { parseFeedBounded, stripTags } from './server/feedParser';
-import { BYOK_HEADER, configuredAiToken, isWellFormedGeminiKey, requireAiCaller, type AiCaller } from './server/aiGuard';
-import { asRoute, handleAssess, handleChat, handleCurate, handleRewriteHeadlines, handleSpeech, handleSummarize, handleTranslate, handleValidateKey } from './server/aiRoutes';
+import { configuredAiToken, requireAiCaller } from './server/aiGuard';
+import { asRoute, handleAssess, handleChat, handleCurate, handleRewriteHeadlines, handleSpeech, handleSummarize, handleTranslate } from './server/aiRoutes';
 import { attachSession, principalOf } from './server/auth/middleware';
 import { requireSafeOrigin } from './server/auth/csrf';
 import { createAuthRouter } from './server/auth/routes';
@@ -20,7 +20,6 @@ import {
   mapWithConcurrency,
   selectFeedUrls,
 } from './server/resourceLimits';
-import { GoogleGenAI } from '@google/genai';
 import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
 import { sanitizeArticleHtml } from './server/sanitize';
@@ -148,7 +147,6 @@ const aiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
-app.use('/api/gemini/', aiLimiter);
 app.use('/api/ai/', aiLimiter);
 
 // ============================================================================
@@ -542,25 +540,9 @@ const aiStatus = (_req: Request, res: ExpressResponse) => {
   });
 };
 app.get('/api/ai/status', aiStatus);
-// Compatibility alias for older clients; the response now describes the active OpenRouter provider.
-app.get('/api/gemini/status', aiStatus);
 
 const platformGenerate = (args: any) => openRouterGenerate(args);
-
-/** A model call made with the caller's own key (BYOK). The key is used for this request only. */
-function generateWithKey(userKey: string) {
-  return (args: any) =>
-    new GoogleGenAI({ apiKey: userKey, httpOptions: { headers: { 'User-Agent': 'CyberKiwi/1.0' } } }).models.generateContent({
-      ...args,
-      model: 'gemini-2.0-flash',
-    });
-}
-
-/** The model client for this request: the caller's key for BYOK, the platform key otherwise. */
-function generatorFor(res: ExpressResponse) {
-  const caller = res.locals.aiCaller as AiCaller | undefined;
-  return caller?.kind === 'byok' ? generateWithKey(caller.userKey) : platformGenerate;
-}
+const generatorFor = (_res: ExpressResponse) => platformGenerate;
 
 const aiGuard = requireAiCaller({
   db,
@@ -573,11 +555,7 @@ const aiCurate = asRoute(handleCurate, generatorFor, 'curate block');
 const aiTranslate = asRoute(handleTranslate, generatorFor, 'translate');
 const aiChat = async (req: Request, res: ExpressResponse) => {
   try {
-    const caller = res.locals.aiCaller as AiCaller | undefined;
-    const chat = caller?.kind === 'byok'
-      ? async (args: any) => generateWithKey(caller.userKey)({ model: 'gemini-2.0-flash', contents: args.messages.map((m: any) => `${m.role}: ${m.content}`).join('\n\n'), config: { maxOutputTokens: args.maxTokens } })
-      : openRouterChat;
-    const out = await handleChat(req.body, chat);
+    const out = await handleChat(req.body, openRouterChat);
     res.status(out.status).json(out.json);
   } catch (err: any) {
     console.error('[AI chat Error]:', err?.message);
@@ -586,11 +564,6 @@ const aiChat = async (req: Request, res: ExpressResponse) => {
 };
 const aiAssess = async (req: Request, res: ExpressResponse) => {
   try {
-    const caller = res.locals.aiCaller as AiCaller | undefined;
-    if (caller?.kind === 'byok') {
-      res.status(400).json({ success: false, error: 'Structured assessment uses the CyberKiwi OpenRouter service key' });
-      return;
-    }
     const out = await handleAssess(req.body, openRouterDecide);
     res.status(out.status).json(out.json);
   } catch (err: any) {
@@ -624,33 +597,6 @@ app.post('/api/ai/translate', aiGuard, aiTranslate);
 app.post('/api/ai/chat', aiGuard, aiChat);
 app.post('/api/ai/assess', aiGuard, aiAssess);
 app.post('/api/ai/speech', aiGuard, aiSpeech);
-// Compatibility aliases for older desktop/native clients.
-app.post('/api/gemini/summarize', aiGuard, aiSummarize);
-app.post('/api/gemini/curate', aiGuard, aiCurate);
-app.post('/api/gemini/translate', aiGuard, aiTranslate);
-
-// Key check for BYOK. Rate-limited per signed-in user, or per IP when anonymous. No spend on the platform key.
-const validateLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: IS_PRODUCTION ? 6 : 30,
-  keyGenerator: (req, res) => {
-    const principal = principalOf(res as unknown as ExpressResponse);
-    return principal ? `user:${principal.userId}` : ipKeyGenerator(req.ip || 'unknown');
-  },
-  message: { success: false, error: 'Too many key checks, please wait a minute' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-app.post('/api/gemini/validate-key', validateLimiter, async (req: Request, res: ExpressResponse) => {
-  res.set('Cache-Control', 'no-store');
-  const key = req.get(BYOK_HEADER);
-  delete req.headers[BYOK_HEADER];
-  if (key === undefined || !isWellFormedGeminiKey(key)) {
-    return res.status(400).json({ success: false, error: 'AI key format is not valid' });
-  }
-  const out = await handleValidateKey(generateWithKey(key));
-  return res.status(out.status).json(out.json);
-});
 
 // Accounts (invite-only). Login and registration are rate-limited per IP.
 const authLimiter = rateLimit({

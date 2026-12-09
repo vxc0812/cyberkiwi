@@ -10,6 +10,8 @@
 - **Min iOS**: `16.0`
 - **Min Android SDK**: `24`
 
+> **Current planning note (2026-12-08):** This guide contains historical setup and implementation detail. The authoritative project status is [`../CYBERKIWI_CURRENT_STATUS.md`](../CYBERKIWI_CURRENT_STATUS.md), and the active roadmap is tracked in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md). CyberKiwi is now planned as **security and global news with an evidence chain**. The six planned records and their safety rules are in [`docs/evidence-chain-plan.md`](docs/evidence-chain-plan.md). The planned Crawlee web-source lane is defined in [`docs/crawlee-integration-plan.md`](docs/crawlee-integration-plan.md). The OSINT Framework review identified candidates but did not approve any new source.
+
 ---
 
 ## Prerequisites
@@ -134,6 +136,8 @@ cyberkiwi-client/
 │   │   └── breakingNews.ts   # CVE-aware breaking detection
 │   └── types.ts              # Extended with CVE/MITRE fields
 ├── server.ts                 # Hardened Express API (local dev only)
+├── server/
+│   └── crawling/             # Planned approved web-source and evidence worker
 ├── capacitor.config.ts       # Capacitor config
 ├── package.json
 └── DEVELOPMENT.md
@@ -353,11 +357,24 @@ Local overrides go in `.env.local` (git-ignored). The ingestion scripts (`worker
 ### Phase 3: Cybersecurity Enrichment
 - CVE/KEV/EPSS pipeline
 - MITRE ATT&CK tagging
+- Reconcile stale bundled feeds against server-side catalog decisions
+- Evaluate OSV and official government advisory coverage
+- Keep IOC providers in a separate, bounded enrichment lane
 
 ### Phase 4: Grounded AI Briefings & Story Chat
 - Retrieval/context layer
 - Cited AI responses
 - Usage quotas
+
+### Shared foundation: evidence chain
+- [ ] Approve `EvidenceArtifact`, `Claim`, `VerificationRun`, `ArchiveSnapshot`, `TranslationArtifact`, and `GeoContext`
+- [x] Add initial Prisma models, relations, indexes, and migration
+- [ ] Add API types and source-register/permission linkage
+- [ ] Attach claim-level evidence to cybersecurity stories, Global News, indicators, and public briefing records
+- [ ] Preserve corrections, archive history, original-language content, translation provenance, and geographic uncertainty
+- [ ] Gate public claims and alerts on permitted, attributable evidence
+- [ ] Add `ImpactAssessment`, `ActionPlan`, and `ActionStep` records above the evidence chain
+- [ ] Keep user context minimal and optional; test personal, professional, regional, and no-action guidance
 
 ---
 
@@ -374,7 +391,19 @@ Local overrides go in `.env.local` (git-ignored). The ingestion scripts (`worker
 - [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
 - [EPSS API](https://www.first.org/epss/api)
 - [MITRE ATT&CK](https://attack.mitre.org/)
+- [OSINT Framework](https://osintframework.com/)
+- [OSV vulnerability database](https://osv.dev/list)
+- [OpenPhish feed](https://openphish.com/feed.txt)
+- [PhishTank](https://www.phishtank.com/)
+- [AlienVault OTX](https://otx.alienvault.com/)
+- [MISP](https://www.misp-project.org/)
+- [World Monitor repository](https://github.com/koala73/worldmonitor)
+- [World Monitor source inventory](https://www.worldmonitor.app/sources/)
+- [World Monitor license](https://www.worldmonitor.app/docs/license)
+- [World Monitor terms](https://www.worldmonitor.app/docs/terms)
 - [Prisma ORM](https://www.prisma.io/)
+- [Crawlee](https://crawlee.dev/js/docs/next/guides)
+- [Evidence-chain plan](docs/evidence-chain-plan.md)
 ---
 
 ## Database and ingestion worker (Phase 1)
@@ -398,6 +427,12 @@ Default connection: `postgresql://cyberkiwi:cyberkiwi@localhost:5433/cyberkiwi`.
 Use `worker:once` for a manual refresh, a scheduled job, or a deployment check. The worker stores articles and stories in PostgreSQL. The browser reads those persisted records through `/api/v1`; browser refreshes never fetch publisher feeds directly when `VITE_CYBERKIWI_API_BASE_URL` is configured.
 
 Ingestion rules are in [docs/ingestion-contract.md](docs/ingestion-contract.md). All feed fetching goes through `server/netSafety.ts`.
+
+### Web crawling worker (planned)
+
+The planned Crawlee worker handles approved HTML sources and article-evidence retrieval. It runs separately from `worker:ingest`, uses PostgreSQL records as its canonical state, and follows the limits in [docs/crawlee-integration-plan.md](docs/crawlee-integration-plan.md). Do not add Crawlee targets to the indicator pipeline or pass arbitrary client URLs to the worker.
+
+The worker is not implemented yet. Do not add `worker:crawl` commands or a Crawlee dependency until the source-register, network-policy, persistence, and regression-test decisions are approved.
 
 ---
 
@@ -435,6 +470,34 @@ catalog:check exits 1 when an enabled source fails, so it can gate a catalog cha
 Empty dashboard blocks say why they are empty: no matching stories, no active sources for the topic, or all sources for the topic failing.
 
 The dashboard includes separate blocks for Cloud, IoT, AppSec, DevSecOps and Privacy. Saved pre-beta dashboards migrate the former combined Cloud and IoT block automatically. The current catalog has no active source for Cloud, AppSec, DevSecOps or Privacy, and the IoT source may display a temporary failure state until its next successful fetch. Add only verified replacement URLs in `src/data/cybersecFeeds.ts` and apply them with `npm run db:seed`.
+
+### OSINT and CTI source policy
+
+The OSINT Framework Cyber Threat Intelligence review is a discovery aid, not an approval list. Use it to identify candidate sources, then verify the live endpoint, terms, rate limits, attribution, retention, and permitted uses in `docs/source-register.json` before enabling a source.
+
+Use two separate pipelines:
+
+- **Story pipeline:** official advisories and research feeds that produce attributable articles.
+- **Indicator pipeline:** OpenPhish, PhishTank, OTX, and similar providers that produce expiring IOC observations for internal correlation.
+
+Do not model raw IOC feeds as ordinary RSS stories, do not automatically visit observed malicious URLs, and do not add active scanners or attack-surface tools to scheduled ingestion. The indicator pipeline must enforce size limits, deduplication, confidence, expiration, provenance, and source-specific permissions before any reader or alert surface uses its results. Each observation is evidence, not a headline, and should link to an `EvidenceArtifact` when the shared model is implemented.
+
+The planned Crawlee lane is separate from the indicator pipeline. It may visit only approved source domains and article or advisory URLs created by the story lane. Review [docs/crawlee-integration-plan.md](docs/crawlee-integration-plan.md) before adding a crawler adapter.
+
+### Native Global News tab
+
+CyberKiwi will build a native Global News tab inspired by World Monitor's regional news, source-attribution, freshness, country-context, and future map concepts. The tab will use CyberKiwi's own server-persisted stories and read APIs.
+
+The planned first version is a news surface, not a full situation-room clone:
+
+- regional lanes for Americas, Europe, Middle East, Africa, and Asia-Pacific;
+- country, source, time-range, keyword, and impact filters;
+- source badges, publication timestamps, freshness state, and degraded-source explanations;
+- conservative cross-source event clustering with article-level and claim-level provenance;
+- evidence state, archive history, original-language content, translation provenance, and `GeoContext` where justified;
+- optional CyberKiwi AI impact assessment and step-by-step guidance with citations and a non-AI fallback.
+
+Do not iframe World Monitor, scrape its dashboard, or assume that its hosted API/data may be redistributed. World Monitor's AGPL source license, MIT client packages, hosted-service terms, trademark policy, and upstream provider licenses are separate decisions. Maps, markets, maritime data, infrastructure layers, and signal-correlation views are later phases after the native news tab proves reliable. Global News is not complete until it uses the shared evidence chain and explains relevant next steps safely.
 
 ### Responsive navigation and dialog accessibility
 

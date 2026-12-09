@@ -5,7 +5,8 @@ import net from 'net';
 import { URL } from 'url';
 
 // Shared outbound-network safety. Every server-side fetch (feeds, validation,
-// article extraction and the Phase 1 ingestion worker) MUST use safeFetchText.
+// article extraction, ingestion workers, and Crawlee adapters) MUST use this
+// policy or an equivalent reviewed transport.
 
 // Address classification lives in src/utils/networkAddress.ts so the browser and server share one rule.
 import { isPrivateAddress } from '../src/utils/networkAddress';
@@ -23,7 +24,7 @@ const ALLOWED_SCHEMES = ['http:', 'https:'];
  * validated address(es) to the socket. Because validation and connection use the
  * same lookup result, a rebinding DNS server cannot swap in a private IP later.
  */
-function safeLookup(hostname: string, options: any, callback: any): void {
+export function safeLookup(hostname: string, options: any, callback: any): void {
   dns.lookup(hostname, { all: true, verbatim: true }, (err, addrs) => {
     if (err) return callback(err);
     if (!addrs || addrs.length === 0 || addrs.some((a) => isPrivateAddress(a.address))) {

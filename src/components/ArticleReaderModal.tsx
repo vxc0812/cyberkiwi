@@ -379,7 +379,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     }
   };
 
-  // Generate AI Executive Summary with Gemini (Consolidated for multi-source stories)
+  // Generate an AI executive summary (consolidated for multi-source stories)
   const handleGenerateAiSummary = async () => {
     if (!article) return;
     try {
@@ -405,7 +405,7 @@ export const ArticleReaderModal: React.FC<ArticleReaderModalProps> = ({
     }
   };
 
-  // Gemini AI Translate
+  // AI translation
   const handleTranslate = async () => {
     try {
       setIsTranslating(true);

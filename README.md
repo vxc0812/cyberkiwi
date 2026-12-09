@@ -1,93 +1,122 @@
 # CyberKiwi
 
-CyberKiwi is a cybersecurity news intelligence client. It aggregates security news feeds, groups duplicate coverage into stories, and offers reader mode and AI briefings. It runs as a web app, an Electron desktop app, a Tauri desktop build, and Capacitor Android and iOS apps.
+CyberKiwi is an evidence-first security and global news platform. It helps people understand events affecting their personal or professional lives and take the right next step. The [About CyberKiwi](../ABOUT_CYBERKIWI.md) draft describes the product position, evidence chain, and AI-guided action model.
 
-> **Status: pre-beta.** The current build uses a server-side ingestion worker and a read-only stories API. Accounts and grounded AI chat remain planned. See [`CYBERKIWI_PRODUCT_DEVELOPMENT_PLAN.md`](../CYBERKIWI_PRODUCT_DEVELOPMENT_PLAN.md).
+The application is live in a pilot state at [cyberkiwi-production.up.railway.app](https://cyberkiwi-production.up.railway.app). The authoritative cross-repository status is in [`../CYBERKIWI_CURRENT_STATUS.md`](../CYBERKIWI_CURRENT_STATUS.md), and the engineering handoff is in [`HANDOFF.md`](HANDOFF.md).
+
+## Current status
+
+- The deployed Railway application is the practitioner-oriented dashboard.
+- PostgreSQL and scheduled ingestion/enrichment workers are online.
+- Authentication, protected story reads, enrichment, reader mode, saved content, and AI access paths are implemented.
+- The `security-hardening-2026-11` branch is not merged into GitHub `main` and the local checkout has uncommitted changes.
+- The separate public everyday-reader briefing pipeline exists, but its source register is empty and it has no approved public stories.
+- A Crawlee web-source and article-evidence lane is planned but is not installed or connected to production.
+- GitHub currently reports 28 open Dependabot alerts. Resolve critical and high findings before release.
 
 ## Features
 
-- Curated cybersecurity feed catalog, plus custom RSS/Atom feeds and OPML import/export.
-- Story clustering: duplicate coverage from several outlets is grouped under one story.
-- Reader mode: full article extraction (Readability + DOMPurify sanitization).
-- Bookmarks, archive, dark and light themes, English and Portuguese UI.
-- Optional AI briefings, translation and block curation, served by the CyberKiwi server.
-- Desktop notifications for breaking-news keywords.
+- Curated cybersecurity feed catalog, custom RSS/Atom feeds, and OPML import/export.
+- Story clustering and duplicate coverage grouping.
+- Reader mode with Readability extraction and DOMPurify sanitization.
+- Bookmarks, archive, dark/light themes, and English-only active UI.
+- Authentication, invite access, protected story/article reads, and session handling.
+- CVE, KEV, EPSS, ATT&CK, vendor, product, malware, and threat-actor enrichment.
+- Server-mediated chat, security inference, summaries, translation, read aloud, and optional headline polishing.
+- Desktop notifications and native push/deep-link foundations.
+
+The old browser BYOK Gemini implementation is not the current verified product path. Do not document BYOK as active until the replacement behavior is decided and tested.
 
 ## Quick start
 
-Requirements: Node.js 18 or newer.
+Requirements: Node.js 22.22.2 or newer.
 
 ```bash
-npm install
+npm ci
 npm run dev          # http://localhost:3000
 ```
 
-Without an AI key, reading, feeds and reader mode work normally. AI features show as unavailable.
+Without a configured AI provider, feeds and reader mode remain available while AI features report as unavailable.
 
 ## Configuration
 
-Copy `.env.example` to `.env` and set values as needed:
-
-Use `.env` for shared defaults and `.env.local` for git-ignored local overrides. Real process environment variables take priority over both files. The ingestion worker and catalog checker load both files in that order.
+Copy `.env.example` to `.env.local` for local overrides. Real process environment variables take priority over `.env` and `.env.local`.
 
 | Variable | Purpose |
 |---|---|
-| `GEMINI_API_KEY` | Server-side Google Gemini key. Never sent to the browser. |
-| `NVD_API_KEY` | Optional NVD API key used only by the server-side CVE ingestion adapter. |
-| `VITE_CYBERKIWI_API_BASE_URL` | API origin embedded into web and native builds. Required for release targets. |
-| `WORKER_INTERVAL_MS` | Continuous worker interval in milliseconds (default `300000`). |
-| `WORKER_CONCURRENCY` | Maximum parallel feed fetches (default `4`). |
-| `PORT` | Server port (default `3000`). |
-| `ALLOWED_ORIGIN` | Allowed CORS origin in production. |
-| `TRUST_PROXY_HOPS` | Number of trusted reverse proxies in front of the server (default `0`). Set only when a proxy is in front. |
-| `PUBLIC_BRIEFING_DEPLOYMENT` | Treat the process as a public briefing deployment; raw ingestion routes are disabled (production defaults to `true`). |
-| `ENABLE_RAW_READ_API` | Explicitly enables raw ingestion routes only on a non-public deployment; `npm run dev` sets this for local use. |
+| `DATABASE_URL` | PostgreSQL connection string. |
+| `NVD_API_KEY` | Optional server-only NVD API key. |
+| `VITE_CYBERKIWI_API_BASE_URL` | API origin embedded into web and native builds. |
+| `AI_ACCESS_TOKEN` | Desktop AI access token. |
+| `GEMINI_API_KEY` | Server-side Gemini provider key, when that provider is configured. |
+| `ADMIN_TOKEN` | Server-only administrative access. |
+| `WORKER_INTERVAL_MS` | Continuous worker interval; default `300000`. |
+| `WORKER_CONCURRENCY` | Maximum parallel feed fetches; default `4`. |
+| `PORT` | Server port; default `3000`. |
+| `ALLOWED_ORIGIN` | Allowed CORS origins in production. |
+| `TRUST_PROXY_HOPS` | Explicit trusted proxy count; default `0`. |
+| `PUBLIC_BRIEFING_DEPLOYMENT` | Disables raw ingestion routes for a public briefing deployment. |
+| `ENABLE_RAW_READ_API` | Explicitly enables raw read routes only for a non-public deployment. |
+
+Keep all credentials out of `VITE_*` variables, browser storage, logs, and source control.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Development server (Vite + API). |
-| `npm run lint` | Type check (`tsc --noEmit`). |
-| `npm test` | Unit tests for clustering, feeds, API contracts, environment loading and category migration. |
-| `npm run build` | Production web build and server bundle. |
-| `npm run build:workers` | Bundle ingestion, enrichment and push workers for Railway. |
-| `npm run start` | Run the built server (production mode). |
+| `npm run dev` | Start the local development server. |
+| `npm run lint` | Run the TypeScript compiler without emitting files. |
+| `npm test` | Run the unit and contract test suite. |
+| `npm run build` | Validate published content and build web, server, and worker bundles. |
+| `npm run start` | Run the built production server. |
 | `npm run worker:once` | Fetch one due-feed ingestion cycle. |
-| `npm run worker:ingest:once` / `worker:enrich:once` | Run the bundled Railway cron workers once. |
 | `npm run worker:ingest` | Run the ingestion scheduler continuously. |
-| `npm run catalog:check` | Check catalog URLs without writing to the database. |
-| `npm run desktop` | Build and launch the Electron app. |
-| `npm run build:win` / `build:linux` | Electron installers. |
-| `npm run desktop:tauri` / `build:tauri` | Tauri desktop (requires Rust). |
-| `npm run build:android` | Build web assets and sync to Android. Then `cd android && ./gradlew assembleDebug`. |
-| `npx cap sync ios` | Sync web assets to iOS. Open with `npx cap open ios`. |
+| `npm run worker:enrich` | Run the enrichment worker. |
+| `npm run worker:push` | Run the push worker. |
+| `npm run briefing:build` | Build the validated public briefing output. |
+| `npm run content:check` | Validate public story records and source permissions. |
+| `npm run db:generate` | Generate the Prisma client. |
+| `npm run db:deploy` | Apply production migrations. |
+| `npm run build:android` | Build web assets and sync Capacitor Android assets. |
+| `npx cap sync ios` | Sync web assets to iOS. |
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for platform details.
-
-See [docs/railway.md](docs/railway.md) for the production API and worker service setup. The web server does not start ingestion or enrichment automatically; Railway must run those workers as separate services.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for platform details and [docs/railway.md](docs/railway.md) for Railway service setup. Railway runs the web server and workers as separate services.
 
 ## Security
 
-- The browser never holds an AI key. AI calls go through the CyberKiwi server.
-- The browser never holds the NVD API key. The worker sends it only as the NVD `apiKey` request header.
-- Outbound fetches (feeds, validation, article extraction) resolve DNS first and refuse private, loopback, link-local and reserved addresses. Redirects are re-validated at every hop.
-- Response sizes are capped, and API requests are rate limited.
-- In production the server binds to `127.0.0.1` and only accepts the configured origin.
-
-To report a vulnerability, see [SECURITY.md](SECURITY.md).
+- Outbound feed and article requests reject private, loopback, link-local, metadata, and reserved addresses.
+- Redirects are revalidated at every hop and response bodies are bounded.
+- The browser does not hold server provider keys or the NVD key.
+- API routes are rate limited and protected according to the access model.
+- Stored story and article reads require an active session; public headlines are deliberately bounded.
+- Review the [Security policy](SECURITY.md) before reporting a vulnerability.
 
 ## Project layout
 
+```text
+server.ts              Express API and route mounts
+server/netSafety.ts    Shared outbound URL safety checks
+server/auth/            Sessions, invites, CSRF, and admin routes
+server/ingestion/       Feed fetching, normalization, and ingestion workers
+server/crawling/        Planned approved web-source and article-evidence worker
+server/enrichment/      CVE/KEV/EPSS/ATT&CK enrichment and worker
+server/push/            Push registration, queueing, and worker
+server/publishing/      Validated public briefing renderer
+prisma/                 Database schema and migrations
+src/                    React client
+electron/               Electron desktop target
+src-tauri/              Tauri desktop target
+android/ ios/           Capacitor native targets
+tests/                  Unit and integration tests
 ```
-server.ts              Express API: feeds, validation, article extraction, AI endpoints
-server/netSafety.ts    Shared private-address checks for all outbound requests
-src/                   React client (App, components, services, i18n)
-electron/              Electron main and preload processes
-src-tauri/             Tauri (Rust) desktop target
-android/ ios/          Capacitor native projects
-tests/                 Unit tests
-```
+
+## Public briefing and source rights
+
+The public briefing reads only approved records under `content/published/`. Source permissions are tracked in `docs/source-register.json`; the checked-in register is currently empty. Do not publish copied excerpts, images, full article text, AI derivatives, alerts, or exports for a source until the relevant permission is recorded.
+
+Policy drafts and the RSS/API licensing audit are in [`docs/policies`](docs/policies/README.md) and [`docs/licensing-audit.md`](docs/licensing-audit.md). They are not effective until the operator fills in the legal placeholders, approves the source register, and completes review.
+
+The planned Crawlee boundary is documented in [`docs/crawlee-integration-plan.md`](docs/crawlee-integration-plan.md). Do not add a crawler dependency or worker command until its network-policy, source-permission, persistence, and regression-test gates pass.
 
 ## License
 

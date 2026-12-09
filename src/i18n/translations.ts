@@ -278,7 +278,7 @@ export const TRANSLATIONS = {
       curating: 'Curating with OpenRouter...',
       exampleTitle: 'Suggested Ideas:',
       examples: [
-        'Track major releases and updates from OpenAI, Gemini, and DeepMind',
+        'Track major releases and updates from OpenAI and DeepMind',
         'Global semiconductor industry, GPU hardware, and chip manufacturing',
         'Renewable energy transition, electric vehicles, and climate technology',
         'Space exploration, NASA Artemis missions, and private aerospace',
@@ -585,7 +585,7 @@ export const TRANSLATIONS = {
       curating: 'Curando com OpenRouter...',
       exampleTitle: 'Exemplos sugeridos:',
       examples: [
-        'Acompanhar lançamentos e avanços da OpenAI, Gemini e DeepMind',
+        'Acompanhar lançamentos e avanços da OpenAI e DeepMind',
         'Indústria global de semicondutores, hardware de IA e chips',
         'Transição para energia renovável, carros elétricos e clima',
         'Exploração espacial, missões Artemis da NASA e setor aeroespacial',

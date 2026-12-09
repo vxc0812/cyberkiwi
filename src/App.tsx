@@ -423,7 +423,16 @@ export default function App() {
           const page = await apiClient.listStories(storyQueryForBlock(block));
           return { id: block.id, stories: page.items.filter((s) => s.articles.length > 0).map(storyToNewsStory) };
         } catch (err) {
-          failures.push(err instanceof CyberkiwiApiError ? err.code : 'unknown');
+          const code = err instanceof CyberkiwiApiError ? err.code : 'unknown';
+          console.warn('[CyberKiwi API] block refresh failed:', {
+            blockId: block.id,
+            category: block.categoryFilter,
+            code,
+            name: err instanceof Error ? err.name : typeof err,
+            message: err instanceof Error ? err.message : String(err),
+            error: err,
+          });
+          failures.push(code);
           return null; // keep this block's last good results
         }
       })
@@ -496,7 +505,12 @@ export default function App() {
     } catch (err) {
       // Keep the cached articles already on screen: this is the stale-cache path.
       const code = err instanceof CyberkiwiApiError ? err.code : 'unknown';
-      console.warn('[CyberKiwi API] refresh failed:', code);
+      console.warn('[CyberKiwi API] refresh failed:', {
+        code,
+        name: err instanceof Error ? err.name : typeof err,
+        message: err instanceof Error ? err.message : String(err),
+        error: err,
+      });
       setApiStatus({ state: 'error', code });
       addToast({ title: 'CyberKiwi', message: describeApiError(code), type: 'warning' });
     } finally {
@@ -515,6 +529,12 @@ export default function App() {
       setAllNewsItems((prev) => mergeArticles(prev, more.flatMap((s) => s.articles)));
     } catch (err) {
       const code = err instanceof CyberkiwiApiError ? err.code : 'unknown';
+      console.warn('[CyberKiwi API] load-more failed:', {
+        code,
+        name: err instanceof Error ? err.name : typeof err,
+        message: err instanceof Error ? err.message : String(err),
+        error: err,
+      });
       addToast({ title: 'CyberKiwi', message: describeApiError(code), type: 'warning' });
     }
   }, [apiClient, storiesCursor, storiesHasMore, addToast]);
@@ -955,7 +975,7 @@ export default function App() {
       }
     }
 
-    // Keyword Filter (supports regex OR pipe syntax: e.g. "IA|AI|Gemini")
+    // Keyword Filter (supports regex OR pipe syntax: e.g. "IA|AI|machine learning")
     if (block.filterKeyword) {
       // Terms separated by "|" are matched as plain text. The keyword is never compiled as a regex, so a
       // saved or imported block cannot make the filter backtrack (report F30, F45).
@@ -1784,7 +1804,7 @@ export default function App() {
         language={settings.language}
       />
 
-      {/* Gemini AI Smart Curator Modal */}
+      {/* AI Smart Curator Modal */}
       <AICuratorModal
         isOpen={isAICuratorOpen}
         onClose={() => setIsAICuratorOpen(false)}

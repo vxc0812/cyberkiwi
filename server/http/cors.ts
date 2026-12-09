@@ -16,7 +16,7 @@ import { isLocalDevOrigin } from '../originPolicy';
 
 export const ALLOWED_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
 /** Headers the browser and native clients send. X-CSRF-Token is required on cookie-authenticated writes. */
-export const ALLOWED_HEADERS = 'Content-Type, Authorization, X-CSRF-Token, X-User-AI-Key';
+export const ALLOWED_HEADERS = 'Content-Type, Authorization, X-CSRF-Token';
 
 const ORIGIN_PATTERN = /^(?:https?|capacitor|ionic):\/\/(?:[a-z0-9-]+\.)*[a-z0-9-]+(?::\d{1,5})?$/;
 
