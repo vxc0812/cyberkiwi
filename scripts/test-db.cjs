@@ -51,6 +51,7 @@ function run(cmd, args, env) {
   run('npx', ['tsx', 'tests/integration/enrichment.db.test.ts'], env);
   run('npx', ['tsx', 'tests/integration/push.db.test.ts'], env);
   run('npx', ['tsx', 'tests/integration/breaking-enrichment.db.test.ts'], env);
+  run('npx', ['tsx', 'tests/integration/crawlee.db.test.ts'], env);
 })().catch((err) => {
   console.error('[test-db] failed:', err.message);
   process.exit(1);
