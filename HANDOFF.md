@@ -4,15 +4,15 @@
 
 - Project: `cyberkiwi-client`
 - Local branch: `security-hardening-2026-11`
-- Local commit: `3031a35` (`ci: pin GitHub Actions to full commit SHAs`)
+- Local commit: `db6efc8` (`docs: reconcile current deployment handoff`)
 - Remote: `origin/security-hardening-2026-11`
 - Status: clean development checkout, synchronized with `origin/security-hardening-2026-11`; not a release checkout.
 - Current status summary: [`../CYBERKIWI_CURRENT_STATUS.md`](../CYBERKIWI_CURRENT_STATUS.md)
 - Live application: [https://cyberkiwi-production.up.railway.app](https://cyberkiwi-production.up.railway.app)
 
-The GitHub default branch is separate from this checkout. GitHub `main` is at `f804880` and has 3/3 checks passing. The security-hardening branch is at `3031a35`, is reported as 136 commits ahead and 17 behind `main`, and has no open pull request. Its latest post-push checks and Railway deployment still need verification. Resolve that release-line decision before merging further changes.
+The GitHub default branch is separate from this checkout. GitHub `main` is at `f804880` and has 3/3 checks passing. The security-hardening branch is at `db6efc8`, is reported as 136 commits ahead and 17 behind `main`, and has no open pull request. Its latest post-push checks and Railway deployment still need verification. Resolve that release-line decision before merging further changes.
 
-The outer workspace also contains a nested Git repository. The outer gitlink and the checked-out client commit do not currently match. The nested client worktree is clean at `3031a35`; preserve the outer gitlink until the owner decides whether the nested repository should be reconciled or archived as the canonical source.
+The outer workspace also contains a nested Git repository. The outer gitlink and the checked-out client commit do not currently match. The nested client worktree is clean at `db6efc8`; preserve the outer gitlink until the owner decides whether the nested repository should be reconciled or archived as the canonical source.
 
 ## Production status
 
@@ -158,7 +158,7 @@ Before calling the project release-ready:
 
 ## Immediate next step
 
-First verify the GitHub Actions run and Railway redeployment for `3031a35`. Keep Railway's `Wait for CI` setting enabled while this is being confirmed. Then decide whether to fix/defer the unresolved iOS action and whether this branch should merge into `main`. If the deployment is accepted, the next implementation task is 12.3: durable `CrawlJob` and `CrawlAttempt` persistence before the MSRC adapter.
+First verify the GitHub Actions run and Railway redeployment for `db6efc8` (which contains the `3031a35` pinning fix). Keep Railway's `Wait for CI` setting enabled while this is being confirmed. Then decide whether to fix/defer the unresolved iOS action and whether this branch should merge into `main`. If the deployment is accepted, the next implementation task is 12.3: durable `CrawlJob` and `CrawlAttempt` persistence before the MSRC adapter.
 
 ## Public briefing readiness
 

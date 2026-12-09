@@ -10,8 +10,8 @@ The plan below describes an earlier practitioner-product roadmap. The repository
 
 | Area | Current state |
 |---|---|
-| Production | Railway web service and PostgreSQL are online; scheduled workers are running with occasional feed-level failures. The deployment for `3031a35` is awaiting post-push verification because Railway waits for CI. |
-| Release line | `main` is at `f804880`; `security-hardening-2026-11` is at `3031a35`, clean and pushed, and is not merged. |
+| Production | Railway web service and PostgreSQL are online; scheduled workers are running with occasional feed-level failures. The deployment for latest branch tip `db6efc8` is awaiting post-push verification because Railway waits for CI. |
+| Release line | `main` is at `f804880`; `security-hardening-2026-11` is at `db6efc8`, clean and pushed, and is not merged. |
 | CI policy | GitHub Actions allows external actions and requires full-length commit-SHA pinning. Six workflow references were pinned; `apple-actions/authenticate-app-store@v2` remains unresolved in the iOS workflow. |
 | Local checkout | Clean nested repository at `3031a35`; the outer gitlink still needs a separate canonical-source decision. |
 | Verification | `npm run lint` and `npm run crawlee:check` pass; the default full test/build path remains affected by the known AI-access assertion and local `tsx`/`uv_os_get_passwd ENOMEM` environment issue. |
