@@ -4,15 +4,15 @@
 
 - Project: `cyberkiwi-client`
 - Local branch: `security-hardening-2026-11`
-- Local commit: `db6efc8` (`docs: reconcile current deployment handoff`)
+- Local commit: `9d02caa` (`docs: close crawl persistence milestone`)
 - Remote: `origin/security-hardening-2026-11`
 - Status: clean development checkout, synchronized with `origin/security-hardening-2026-11`; not a release checkout.
 - Current status summary: [`../CYBERKIWI_CURRENT_STATUS.md`](../CYBERKIWI_CURRENT_STATUS.md)
 - Live application: [https://cyberkiwi-production.up.railway.app](https://cyberkiwi-production.up.railway.app)
 
-The GitHub default branch is separate from this checkout. GitHub `main` is at `f804880` and has 3/3 checks passing. The security-hardening branch is at `db6efc8`, is reported as 136 commits ahead and 17 behind `main`, and has no open pull request. Its latest post-push checks and Railway deployment still need verification. Resolve that release-line decision before merging further changes.
+The GitHub default branch is separate from this checkout. GitHub `main` is at `f804880` and has 3/3 checks passing. The security-hardening branch is at `9d02caa`, is reported as 136 commits ahead and 17 behind `main`, and has no open pull request. Its latest deployment remains gated by CI. Resolve that release-line decision before merging further changes.
 
-The outer workspace also contains a nested Git repository. The outer gitlink and the checked-out client commit do not currently match. The nested client worktree is clean at `db6efc8`; preserve the outer gitlink until the owner decides whether the nested repository should be reconciled or archived as the canonical source.
+The outer workspace also contains a nested Git repository. The outer gitlink and the checked-out client commit do not currently match. The nested client worktree is clean at `9d02caa`; preserve the outer gitlink until the owner decides whether the nested repository should be reconciled or archived as the canonical source.
 
 ## Production status
 
@@ -56,7 +56,7 @@ The live dashboard is the practitioner-oriented product: stories, alerts, topic 
 - The MSRC blog is the first source-specific fallback pilot. The Security Update Guide remains a separate JavaScript application and is out of the first milestone.
 - The local Node version is `22.19.0`, below CyberKiwi's project requirement of `22.22.2` or newer. Crawlee itself declares `>=22.15.0`, so the dependency is compatible with the local runtime, but `npm run crawlee:check:strict` remains an open release gate until Node is upgraded.
 - The install reported 20 npm audit findings: 1 critical, 6 high, and 13 moderate. Do not run `npm audit fix` without reviewing the existing dependency changes and lockfile impact.
-- Next implementation tasks are durable crawl-job records, the dry-run MSRC blog adapter, and worker wiring that injects the policy HTTP client into the first `CheerioCrawler`.
+- The next implementation task is the dry-run MSRC blog adapter. Worker wiring will inject the policy HTTP client into the first `CheerioCrawler`; no recurring crawler or public crawl endpoint exists yet.
 
 ### OSINT-informed next track
 
@@ -109,7 +109,7 @@ The live dashboard is the practitioner-oriented product: stories, alerts, topic 
 ### Current worktree checks
 
 - `npm run lint`: passed.
-- `npm test`: currently fails one AI-access assertion for desktop-token quota accounting.
+- `npm test`: the focused PostgreSQL integration job passed, but the separate lint/test/build job still fails one pre-existing AI-access assertion for desktop-token quota accounting.
 - `npm run build`: currently stops during `content:check` because the local `tsx` runner raises `uv_os_get_passwd ENOMEM`.
 - Local Node: 22.19.0.
 - Required Node: 22.22.2 or newer.
@@ -159,7 +159,7 @@ Before calling the project release-ready:
 
 ## Immediate next step
 
-First verify the GitHub Actions run and Railway redeployment for `db6efc8` (which contains the `3031a35` pinning fix). Keep Railway's `Wait for CI` setting enabled while this is being confirmed. Then decide whether to fix/defer the unresolved iOS action and whether this branch should merge into `main`. If the deployment is accepted, the next implementation task is 12.3: durable `CrawlJob` and `CrawlAttempt` persistence before the MSRC adapter.
+Resolve the remaining AI-access quota assertion, then rerun the required CI checks. Keep Railway's `Wait for CI` setting enabled; the authenticated-read warning fix and Task 12.3 persistence changes are pushed but are not live until CI passes and Railway deploys `9d02caa`. After that, begin Task 12.4 with a dry-run MSRC Cheerio adapter. The unresolved iOS action and the branch merge decision remain explicit follow-ups.
 
 ## Public briefing readiness
 

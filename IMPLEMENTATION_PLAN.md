@@ -10,11 +10,11 @@ The plan below describes an earlier practitioner-product roadmap. The repository
 
 | Area | Current state |
 |---|---|
-| Production | Railway web service and PostgreSQL are online; scheduled workers are running with occasional feed-level failures. The deployment for latest branch tip `db6efc8` is awaiting post-push verification because Railway waits for CI. |
-| Release line | `main` is at `f804880`; `security-hardening-2026-11` is at `db6efc8`, clean and pushed, and is not merged. |
+| Production | Railway web service and PostgreSQL are online; scheduled workers are running with occasional feed-level failures. The deployment for latest branch tip `9d02caa` is awaiting CI recovery and post-push verification because Railway waits for CI. |
+| Release line | `main` is at `f804880`; `security-hardening-2026-11` is at `9d02caa`, clean and pushed, and is not merged. |
 | CI policy | GitHub Actions allows external actions and requires full-length commit-SHA pinning. Six workflow references were pinned; `apple-actions/authenticate-app-store@v2` remains unresolved in the iOS workflow. |
-| Local checkout | Clean nested repository at `3031a35`; the outer gitlink still needs a separate canonical-source decision. |
-| Verification | `npm run lint` and `npm run crawlee:check` pass; the default full test/build path remains affected by the known AI-access assertion and local `tsx`/`uv_os_get_passwd ENOMEM` environment issue. |
+| Local checkout | Clean nested repository at `9d02caa`; the outer gitlink still needs a separate canonical-source decision. |
+| Verification | PostgreSQL Crawlee integration coverage passed in CI; the separate lint/test/build job still fails the known AI-access assertion, and the local build path is affected by the `tsx`/`uv_os_get_passwd ENOMEM` environment issue. |
 | Security | 28 open Dependabot alerts on GitHub: 1 critical, 18 high, 9 moderate. Code scanning is not configured. |
 | Public briefing | Validator and renderer exist; source register and published story set are empty. |
 | OSINT/CTI review | OSINT Framework review completed 2026-12-07; no new source is approved yet. The next data-quality track is catalog reconciliation followed by a separate, bounded IOC-enrichment pipeline. |
@@ -174,7 +174,7 @@ Use [the Crawlee integration plan](docs/crawlee-integration-plan.md) as the impl
 | 12.1 | **Pin and review Crawlee** | Add Crawlee `4.0.0` only after dependency, license, browser, and Node.js compatibility review; keep the first worker separate from the public API | Complete: exact pin, Apache-2.0 direct packages, Cheerio-only runtime boundary, worker separation, and repeatable checks added; strict project Node gate remains open until local Node is upgraded |
 | 12.2 | **Define the network-policy adapter** | Preserve scheme, domain, DNS, redirect, private-address, byte, timeout, and credential-boundary checks from `server/netSafety.ts`; add SSRF and DNS-rebinding tests | Complete: `server/crawling/networkPolicy.ts` and focused regression tests added; worker integration remains 12.4 |
 | 12.3 | **Add crawl job persistence** | Add `CrawlJob` and `CrawlAttempt` records for source, target, mode, permission snapshot, retries, status, content hash, parser version, and retention decision | Complete: Prisma models, migration `0013_crawl_jobs`, repository transitions, focused tests, and PostgreSQL CI coverage added |
-| 12.4 | **Build the MSRC blog adapter** | Use the MSRC blog HTML surface as the first source-specific fallback; normalize title, date, author, canonical URL, permitted text, and linked advisory references | Next step: dry-run only |
+| 12.4 | **Build the MSRC blog adapter** | Use the MSRC blog HTML surface as the first source-specific fallback; normalize title, date, author, canonical URL, permitted text, and linked advisory references | Next step: dry-run only; no publication |
 | 12.5 | **Attach crawled evidence** | Create idempotent `EvidenceArtifact` and `ArchiveSnapshot` records; queue enrichment only after a successful, permission-valid write | Not started |
 | 12.6 | **Add browser-only source support** | Use `PlaywrightCrawler` for one approved JavaScript-rendered source; enforce browser memory, page-count, timeout, and storage budgets | Not started |
 | 12.7 | **Add bounded index and sitemap traversal** | Follow approved links with robots.txt, per-domain pacing, depth, URL-count, and total-run limits; never follow raw indicator URLs | Not started |

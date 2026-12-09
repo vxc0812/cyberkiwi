@@ -76,6 +76,6 @@ CI validates the build and tests; it does not run production ingestion or deploy
 - Railway project: `Cyberkiwi`; production environment is active.
 - Web service: `cyberkiwi`; automatic deploys are enabled and `Wait for CI` is enabled.
 - The previous web deployment for `8361acc` was skipped because the GitHub CI check suite rejected unpinned actions.
-- GitHub Actions policy has since been updated to allow external actions while requiring full-length commit-SHA pins. The six resolvable workflow references were pinned in commit `3031a35`; the current branch tip is `db6efc8`, which contains that fix and the deployment handoff documentation.
-- Do not mark the redeployment healthy until the post-push GitHub run succeeds, Railway creates a deployment for `db6efc8`, `/health` returns `200`, and the worker freshness checks are observed.
+- GitHub Actions policy has since been updated to allow external actions while requiring full-length commit-SHA pins. The six resolvable workflow references were pinned in commit `3031a35`; the current branch tip is `9d02caa`, which also contains the Crawlee persistence work and the authenticated-read warning fix.
+- The PostgreSQL Crawlee integration job passed, but the separate lint/test/build job still fails the pre-existing AI-access quota assertion. Do not mark the redeployment healthy until the required checks pass, Railway creates a deployment for `9d02caa`, `/health` returns `200`, and the worker freshness checks are observed.
 - Railway's `Wait for CI` setting should remain enabled during this verification. It prevents a build from becoming live while the required checks are failing.
