@@ -58,14 +58,21 @@ async function main(): Promise<void> {
   });
 
   await check('AI access: the desktop token is counted against desktop and platform budgets', async () => {
+    const savedToken = process.env.AI_ACCESS_TOKEN;
+    process.env.AI_ACCESS_TOKEN = GOOD_TOKEN;
     const db = fakeDb();
-    const mw = requireAiCaller({ db, platformKeyConfigured: () => true, limits: { desktopPerDay: 1, platformPerDay: 10 } });
-    const res = fakeRes();
-    assert.equal(await run(mw, fakeReq({ Authorization: `Bearer ${GOOD_TOKEN}` }), res), true);
-    assert.equal(res.locals.aiCaller.kind, 'desktop');
-    const second = fakeRes();
-    assert.equal(await run(mw, fakeReq({ Authorization: `Bearer ${GOOD_TOKEN}` }), second), false);
-    assert.equal(second.statusCode, 429);
+    try {
+      const mw = requireAiCaller({ db, platformKeyConfigured: () => true, limits: { desktopPerDay: 1, platformPerDay: 10 } });
+      const res = fakeRes();
+      assert.equal(await run(mw, fakeReq({ Authorization: `Bearer ${GOOD_TOKEN}` }), res), true);
+      assert.equal(res.locals.aiCaller.kind, 'desktop');
+      const second = fakeRes();
+      assert.equal(await run(mw, fakeReq({ Authorization: `Bearer ${GOOD_TOKEN}` }), second), false);
+      assert.equal(second.statusCode, 429);
+    } finally {
+      if (savedToken === undefined) delete process.env.AI_ACCESS_TOKEN;
+      else process.env.AI_ACCESS_TOKEN = savedToken;
+    }
   });
 
   await check('AI access: a signed-in user is counted per user and requires the platform key', async () => {
